@@ -89,8 +89,6 @@ export const sendFile =
 
     const stats = statSync(filePath)
 
-    headers['Content-Encoding'] = encoding
-
     const lastModified = stats.mtime.toUTCString()
     headers['Last-Modified'] = lastModified
 
