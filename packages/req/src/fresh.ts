@@ -33,11 +33,13 @@ export function fresh(reqHeaders: IncomingHttpHeaders, resHeaders: OutgoingHttpH
   const modifiedSince = reqHeaders['if-modified-since']
   const noneMatch = reqHeaders['if-none-match']
 
+  if (!modifiedSince && !noneMatch) return false
+
   const cacheControl = reqHeaders['cache-control']
   if (cacheControl && CACHE_CONTROL_NO_CACHE_REGEXP.test(cacheControl)) return false
 
-  // RFC 9110 §13.1.3: If-None-Match takes precedence over If-Modified-Since.
-  if (noneMatch !== undefined) {
+  // A nonempty If-None-Match takes precedence over If-Modified-Since.
+  if (noneMatch) {
     if (noneMatch === '*') return true
     const etag = resHeaders.etag
     return typeof etag === 'string' && etag.length > 0 && includesETag(etag, noneMatch)
