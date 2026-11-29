@@ -1734,6 +1734,40 @@ describe('App.use with array of paths', () => {
     await fetch('/single').expect(200, 'matched single path')
     await fetch('/single/nested').expect(200, 'matched single path')
   })
+  it.each([
+    [['/a', '/b']],
+    [['/a', '/b', '/c']]
+  ])('should mount a sub-app and its middleware on every path in %j', async (paths) => {
+    const app = new App()
+    const subapp = new App()
+    let calls = 0
+
+    subapp.get('/x', (_req, res) => void res.send('sub'))
+    app.use(
+      paths,
+      (req, res, next) => {
+        calls++
+        if (req.headers['x-pass']) next()
+        else res.status(403).send('stopped')
+      },
+      subapp
+    )
+    for (const path of paths) app.get(`${path}/page`, (_req, res) => void res.send('page'))
+
+    const server = app.listen()
+    const fetch = makeFetch(server)
+
+    for (const path of paths) {
+      calls = 0
+      await fetch(`${path}/page`).expect(403, 'stopped')
+      expect(calls).toBe(1)
+
+      calls = 0
+      await fetch(`${path}/x`, { headers: { 'x-pass': '1' } }).expect(200, 'sub')
+      expect(calls).toBe(1)
+    }
+    server.close()
+  })
 })
 
 describe('App settings', () => {
