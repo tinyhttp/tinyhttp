@@ -205,12 +205,10 @@ export class App<Req extends Request = Request, Res extends Response = Response>
     pathArray = pathArray.length ? pathArray.map((path) => lead(path)) : ['/']
 
     const mountpath = pathArray.join(', ')
-    let regex!: { keys: string[]; pattern: RegExp }
 
     for (const fn of fns) {
       if (fn instanceof App) {
         for (const path of pathArray) {
-          regex = rg(path, true)
           fn.mountpath = mountpath
           this.apps[path] = fn
           // @ts-expect-error typescript is not smart enough to understand "this" ts(2345)
@@ -235,7 +233,7 @@ export class App<Req extends Request = Request, Res extends Response = Response>
       }
       pushMiddleware(this.middleware)({
         path,
-        regex,
+        regex: rg(path, true),
         type: 'mw',
         handler: mount(handlerFunctions[0]),
         handlers: handlerFunctions.slice(1).map(mount),
