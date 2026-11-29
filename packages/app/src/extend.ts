@@ -90,7 +90,7 @@ export const extendMiddleware = <EngineOptions extends TemplateEngineOptions = T
 
     res.header = res.set = setHeader<Response>(res)
     res.send = send<Request, Response>(req, res)
-    res.json = json<Response>(res)
+    res.json = json<Response, Request>(res, req)
     res.status = status<Response>(res)
     res.sendStatus = sendStatus<Request, Response>(req, res)
     res.sendFile = sendFile<Request, Response>(req, res)

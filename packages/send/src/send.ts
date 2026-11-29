@@ -1,5 +1,4 @@
 import type { IncomingMessage as I, ServerResponse as S } from 'node:http'
-import { json } from './json.js'
 import { createETag, setCharset } from './utils.js'
 
 type Req = Pick<I, 'method'> & { fresh?: boolean }
@@ -7,9 +6,41 @@ type Req = Pick<I, 'method'> & { fresh?: boolean }
 type Res = Pick<S, 'setHeader' | 'removeHeader' | 'end' | 'getHeader' | 'statusCode'>
 
 /**
+ * Ends the response with a prepared body, handling ETag, freshness, HEAD and bodiless statuses.
+ *
+ * @param req Request
+ * @param res Response
+ */
+export const sendBody =
+  <Request extends Req = Req, Response extends Res = Res>(req: Request, res: Response) =>
+  (body: string | Buffer | undefined): Response => {
+    const encoding = 'utf8'
+
+    // populate ETag
+    if (body && !res.getHeader('etag')) res.setHeader('etag', createETag(body, encoding))
+
+    // freshness
+    if (req.fresh) res.statusCode = 304
+
+    // strip irrelevant headers
+    if (res.statusCode === 204 || res.statusCode === 304) {
+      res.removeHeader('Content-Type')
+      res.removeHeader('Content-Length')
+      res.removeHeader('Transfer-Encoding')
+      body = ''
+    }
+
+    if (req.method === 'HEAD' || body === undefined) res.end('')
+    else if (typeof body === 'string') res.end(body, encoding)
+    else res.end(body)
+
+    return res
+  }
+
+/**
  * Sends the HTTP response.
  *
- * The body parameter can be a Buffer object, a string, an object, or an array.
+ * The body parameter can be a Buffer or another ArrayBuffer view, a string, an object, an array, a number or a boolean.
  *
  * This method performs many useful tasks for simple non-streaming responses.
  * For example, it automatically assigns the Content-Length HTTP response header field (unless previously defined) and provides automatic HEAD and HTTP cache freshness support.
@@ -20,62 +51,24 @@ type Res = Pick<S, 'setHeader' | 'removeHeader' | 'end' | 'getHeader' | 'statusC
 export const send =
   <Request extends Req = Req, Response extends Res = Res>(req: Request, res: Response) =>
   (body: any): Response => {
-    let bodyToSend = body
+    if (body == null) return sendBody(req, res)(undefined)
 
-    if (Buffer.isBuffer(body)) {
-      bodyToSend = body
-    } else if (typeof body === 'object' && body !== null) {
-      // in case of object - turn it to json
-      bodyToSend = JSON.stringify(body, null, 2)
-    } else if (typeof body === 'string') {
-      // reflect this in content-type
-      const type = res.getHeader('Content-Type')
-
-      if (type && typeof type === 'string') {
-        res.setHeader('Content-Type', setCharset(type, 'utf-8'))
-      } else res.setHeader('Content-Type', setCharset('text/html', 'utf-8'))
+    if (ArrayBuffer.isView(body)) {
+      if (!res.getHeader('Content-Type')) res.setHeader('Content-Type', 'application/octet-stream')
+      const buffer = Buffer.isBuffer(body) ? body : Buffer.from(body.buffer, body.byteOffset, body.byteLength)
+      return sendBody(req, res)(buffer)
     }
 
-    // Set encoding
-    const encoding: 'utf8' | undefined = 'utf8'
-
-    // populate ETag
-    let etag: string | undefined
-    // biome-ignore lint/suspicious/noAssignInExpressions: will fix later
-    if (body && !res.getHeader('etag') && (etag = createETag(bodyToSend, encoding))) {
-      res.setHeader('etag', etag)
+    if (typeof body === 'object' || typeof body === 'number' || typeof body === 'boolean') {
+      res.setHeader('Content-Type', 'application/json')
+      return sendBody(req, res)(JSON.stringify(body, null, 2))
     }
 
-    // freshness
-    if (req.fresh) res.statusCode = 304
+    // reflect this in content-type
+    const type = res.getHeader('Content-Type')
 
-    // strip irrelevant headers
-    if (res.statusCode === 204 || res.statusCode === 304) {
-      res.removeHeader('Content-Type')
-      res.removeHeader('Content-Length')
-      res.removeHeader('Transfer-Encoding')
-      bodyToSend = ''
-    }
+    if (type && typeof type === 'string') res.setHeader('Content-Type', setCharset(type, 'utf-8'))
+    else res.setHeader('Content-Type', setCharset('text/html', 'utf-8'))
 
-    if (req.method === 'HEAD') {
-      res.end('')
-      return res
-    }
-
-    if (typeof body === 'object') {
-      if (body == null) {
-        res.end('')
-        return res
-      }
-      if (Buffer.isBuffer(body)) {
-        if (!res.getHeader('Content-Type')) res.setHeader('content-type', 'application/octet-stream')
-        res.end(bodyToSend)
-      } else json(res)(bodyToSend, encoding)
-    } else {
-      if (typeof bodyToSend !== 'string') bodyToSend = bodyToSend.toString()
-
-      res.end(bodyToSend, encoding)
-    }
-
-    return res
+    return sendBody(req, res)(String(body))
   }
