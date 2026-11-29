@@ -1,5 +1,12 @@
 # @tinyhttp/send
 
+## 2.2.10
+
+### Patch Changes
+
+- eddd9f7: Send booleans and numbers from `res.send()` as JSON instead of throwing, send `Uint8Array` and other ArrayBuffer views as binary, and stop sending `Content-Type` on 304 responses. `res.json(null)` now sends `null`, and `res.json()` sets an ETag and supports 304 and HEAD like `res.send()`.
+- f2c5f8c: Serve the whole file for a suffix `Range` longer than the file instead of 416, and ignore `Range` when the response status is not 200, so an error page is never sent as 206 or 416.
+
 ## 2.2.9
 
 ### Patch Changes

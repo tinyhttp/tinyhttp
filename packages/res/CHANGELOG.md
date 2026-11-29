@@ -1,5 +1,15 @@
 # @tinyhttp/res
 
+## 2.3.1
+
+### Patch Changes
+
+- Updated dependencies [eddd9f7]
+- Updated dependencies [ab4ec64]
+- Updated dependencies [f2c5f8c]
+  - @tinyhttp/send@2.2.10
+  - @tinyhttp/cookie@2.1.2
+
 ## 2.3.0
 
 ### Minor Changes

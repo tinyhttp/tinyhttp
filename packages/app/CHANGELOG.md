@@ -1,5 +1,14 @@
 # @tinyhttp/app
 
+## 3.0.16
+
+### Patch Changes
+
+- eddd9f7: Send booleans and numbers from `res.send()` as JSON instead of throwing, send `Uint8Array` and other ArrayBuffer views as binary, and stop sending `Content-Type` on 304 responses. `res.json(null)` now sends `null`, and `res.json()` sets an ETag and supports 304 and HEAD like `res.send()`.
+- Updated dependencies [ab4ec64]
+  - @tinyhttp/cookie@2.1.2
+  - @tinyhttp/res@2.3.1
+
 ## 3.0.15
 
 ### Patch Changes
