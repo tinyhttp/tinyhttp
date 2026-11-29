@@ -38,6 +38,15 @@ type Req = Pick<I, 'headers'> & Partial<Pick<I, 'method'>>
 
 type Res = Pick<S, 'setHeader' | 'statusCode' | 'writeHead' | 'getHeader'> & NodeJS.WritableStream
 
+const SUFFIX_RANGE_REGEXP = /([=,])\s*-\s*(\d+)\s*(?=,|$)/g
+
+// RFC 9110 §14.1.2: a suffix longer than the file selects the whole file, but
+// header-range-parser reports it as unsatisfiable, so rewrite it to `0-` first.
+const clampSuffixRanges = (header: string, size: number): string =>
+  header.replace(SUFFIX_RANGE_REGEXP, (spec, delimiter: string, length: string) =>
+    size > 0 && Number(length) > size ? `${delimiter}0-` : spec
+  )
+
 export const enableCaching = (res: Res, caching: Caching): void => {
   let cc = caching.maxAge != null && `public,max-age=${caching.maxAge}`
   if (cc && caching.immutable) cc += ',immutable'
@@ -88,7 +97,9 @@ export const sendFile =
 
     let status = res.statusCode || 200
 
-    const rangeHeader = Array.isArray(req.headers.range) ? req.headers.range[0] : req.headers.range
+    // RFC 9110 §14.2: a range only selects from what would otherwise be a 200, never an error page.
+    const rangeHeader =
+      status !== 200 ? undefined : Array.isArray(req.headers.range) ? req.headers.range[0] : req.headers.range
 
     // RFC 9110 §14.2: only GET has range semantics; ignore unknown units before parsing offsets.
     if ((req.method === undefined || req.method === 'GET') && rangeHeader && /^bytes=/i.test(rangeHeader)) {
@@ -96,7 +107,10 @@ export const sendFile =
       // Express uses). It never yields an inverted range, so a malformed header
       // such as `bytes=10-5` can no longer produce a negative Content-Length and
       // crash the process (GHSA-w65r-fqv6-q6w9).
-      const ranges = parseRange(stats.size, rangeHeader, { combine: true, throwError: false })
+      const ranges = parseRange(stats.size, clampSuffixRanges(rangeHeader, stats.size), {
+        combine: true,
+        throwError: false
+      })
 
       if (ranges === -1) {
         // Unsatisfiable (out of bounds or inverted) → 416.
