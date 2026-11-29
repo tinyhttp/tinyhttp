@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { makeFetch } from 'supertest-fetch'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { App } from '../../packages/app/src'
 import { json, send, sendFile, sendStatus, status } from '../../packages/send/src'
 import { runServer } from '../../test_helpers/runServer'
@@ -439,28 +439,47 @@ describe('sendFile(path)', () => {
       .expect('Content-Range', 'bytes 0-10/11')
       .expect('Hello World')
   })
-  it.each([
-    '"previous"',
-    'Wed, 21 Oct 2015 07:28:00 GMT'
-  ])('should send the full file when If-Range does not match (%s)', async (validator) => {
-    const app = runServer((req, res) => sendFile(req, res)(testFilePath))
-    await makeFetch(app)('/', { headers: { Range: 'bytes=0-4', 'If-Range': validator } })
+  it('should send the full file when If-Range matches a previous strong ETag', async () => {
+    const app = runServer((req, res) => sendFile(req, res)(testFilePath, { headers: { ETag: '"current"' } }))
+    await makeFetch(app)('/', { headers: { Range: 'bytes=0-4', 'If-Range': '"previous"' } })
       .expectStatus(200)
       .expectHeader('Content-Range', null)
       .expectHeader('Content-Length', '11')
       .expect('Hello World')
   })
-  it('should not satisfy If-Range with a weak ETag or unverified Last-Modified date', async () => {
+  it('should not satisfy If-Range with a weak ETag', async () => {
     const app = runServer((req, res) => sendFile(req, res)(testFilePath))
     const request = makeFetch(app)
     const response = await request('/')
-    const validators = [response.headers.get('ETag'), response.headers.get('Last-Modified')]
-    for (const validator of validators) {
-      expect(validator).toBeTruthy()
-      await request('/', { headers: { Range: 'bytes=0-4', 'If-Range': validator ?? '' } })
-        .expectStatus(200)
-        .expect('Hello World')
-    }
+    const validator = response.headers.get('ETag')
+    expect(validator).toMatch(/^W\//)
+    await request('/', { headers: { Range: 'bytes=0-4', 'If-Range': validator ?? '' } })
+      .expectStatus(200)
+      .expectHeader('Content-Range', null)
+      .expect('Hello World')
+  })
+  it.each([
+    { age: 999, dateOffset: 0, status: 200, contentRange: null, body: 'Hello World' },
+    { age: 1000, dateOffset: 0, status: 206, contentRange: 'bytes 0-4/11', body: 'Hello' },
+    { age: 2000, dateOffset: -1000, status: 200, contentRange: null, body: 'Hello World' },
+    { age: 2000, dateOffset: 1000, status: 200, contentRange: null, body: 'Hello World' }
+  ])('should return $status for If-Range date offset $dateOffset ms when the file is $age ms old', async (test) => {
+    const stats = fs.statSync(testFilePath)
+    const lastModified = stats.mtime.toUTCString()
+    const ifRange = new Date(Date.parse(lastModified) + test.dateOffset).toUTCString()
+    const app = runServer((req, res) => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(stats.mtimeMs + test.age)
+      try {
+        sendFile(req, res)(testFilePath)
+      } finally {
+        clock.mockRestore()
+      }
+    })
+    await makeFetch(app)('/', { headers: { Range: 'bytes=0-4', 'If-Range': ifRange } })
+      .expectStatus(test.status)
+      .expectHeader('Last-Modified', lastModified)
+      .expectHeader('Content-Range', test.contentRange)
+      .expect(test.body)
   })
   it('should honor Range when If-Range matches a supplied strong ETag', async () => {
     const app = runServer((req, res) => sendFile(req, res)(testFilePath, { headers: { ETag: '"current"' } }))
