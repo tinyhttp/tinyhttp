@@ -18,7 +18,7 @@
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@types/node": "24.10.1",
-    "@vitest/coverage-v8": "^5.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "c8": "^12.0.0",
     "eta": "2.2.0",
     "header-range-parser": "catalog:",
@@ -26,7 +26,7 @@
     "regexparam": "catalog:",
     "supertest-fetch": "2.0.0",
     "typescript": "~7.0.2",
-    "vitest": "5.0.5"
+    "vitest": "5.1.2"
   },
   "scripts": {
     "prerelease": "pnpm lint && pnpm build && pnpm test",
