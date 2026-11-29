@@ -82,7 +82,8 @@ export const sendFile =
 
     headers['Content-Encoding'] = encoding
 
-    headers['Last-Modified'] = stats.mtime.toUTCString()
+    const lastModified = stats.mtime.toUTCString()
+    headers['Last-Modified'] = lastModified
 
     const etagHeader = Object.keys(headers).find((name) => name.toLowerCase() === 'etag')
     const suppliedETag = etagHeader ? headers[etagHeader] : res.getHeader('ETag')
@@ -95,12 +96,16 @@ export const sendFile =
 
     const rangeHeader = Array.isArray(req.headers.range) ? req.headers.range[0] : req.headers.range
 
-    // RFC 9110 §13.1.5: If-Range requires a strong validator. File metadata alone
-    // cannot establish that the representation changed at most once in that second.
+    // For date-based resumes, require an exact Last-Modified match and at least
+    // one second since modification. Weak ETags never satisfy If-Range.
     const ifRangeHeader = req.headers['if-range']
     const ifRange = typeof ifRangeHeader === 'string' ? ifRangeHeader.trim() : undefined
     const matchesIfRange =
-      ifRangeHeader === undefined || (ifRange !== undefined && STRONG_ETAG_REGEXP.test(ifRange) && ifRange === etag)
+      ifRangeHeader === undefined ||
+      (ifRange !== undefined &&
+        (STRONG_ETAG_REGEXP.test(ifRange)
+          ? ifRange === etag
+          : ifRange === lastModified && Date.now() - stats.mtimeMs >= 1000))
 
     // RFC 9110 §14.2: only GET has range semantics; ignore unknown units before parsing offsets.
     if (
