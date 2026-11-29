@@ -19,7 +19,6 @@
     "@commitlint/config-conventional": "21.2.4",
     "@types/node": "24.10.1",
     "@vitest/coverage-v8": "^5.1.2",
-    "c8": "^12.0.0",
     "eta": "2.2.0",
     "header-range-parser": "catalog:",
     "husky": "9.1.7",
