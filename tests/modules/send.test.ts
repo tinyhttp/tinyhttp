@@ -19,11 +19,6 @@ describe('json(body)', () => {
 
     await makeFetch(app)('/').expectHeader('content-type', 'application/json')
   })
-  it('should send a null reply when an null is passed', async () => {
-    const app = runServer((_, res) => json(res)(null))
-
-    await makeFetch(app)('/').expect(null)
-  })
   it('should be able to respond with booleans', async () => {
     const app = runServer((_, res) => json(res)(true))
 
@@ -38,6 +33,39 @@ describe('json(body)', () => {
     const app = runServer((_, res) => json(res)('hello'))
 
     await makeFetch(app)('/').expectBody('hello')
+  })
+  it('should send "null" when null is passed', async () => {
+    const app = runServer((_, res) => json(res)(null))
+
+    await makeFetch(app)('/').expectHeader('Content-Type', 'application/json').expectBody('null')
+  })
+  it('should send an empty body when undefined is passed', async () => {
+    const app = runServer((_, res) => json(res)(undefined))
+
+    await makeFetch(app)('/').expectBody('')
+  })
+  it('should generate an ETag and respond with 304 for fresh requests when req is passed', async () => {
+    const app = new App()
+    app.use((_req, res) => res.json({ hello: 'world' }))
+    const fetch = makeFetch(app.listen())
+
+    const response = await fetch('/').expectStatus(200).expectBody({ hello: 'world' })
+    const etag = response.headers.get('ETag')
+    expect(etag).toBeTruthy()
+
+    // fetch adds `Cache-Control: no-cache` to conditional requests unless one is set
+    await fetch('/', { headers: { 'If-None-Match': etag ?? '', 'Cache-Control': 'max-age=3600' } })
+      .expectStatus(304)
+      .expectHeader('Content-Type', null)
+  })
+  it('should send no body on a HEAD request when req is passed', async () => {
+    const app = new App()
+    app.use((_req, res) => res.json({ hello: 'world' }))
+
+    await makeFetch(app.listen())('/', { method: 'HEAD' })
+      .expectStatus(200)
+      .expectHeader('Content-Type', 'application/json')
+      .expectBody('')
   })
 })
 
@@ -62,6 +90,43 @@ describe('send(body)', () => {
 
     await makeFetch(app)('/').expectHeader('Content-Type', 'application/json').expectBody({ hello: 'world' })
   })
+  it.each([
+    [true, 'true'],
+    [false, 'false'],
+    [0, '0'],
+    [123, '123']
+  ])('should send %s as JSON', async (body, expected) => {
+    const app = runServer((req, res) => send(req, res)(body))
+
+    await makeFetch(app)('/').expectStatus(200).expectHeader('Content-Type', 'application/json').expectBody(expected)
+  })
+  it('should send a Uint8Array as binary', async () => {
+    const app = runServer((req, res) => send(req, res)(new Uint8Array([104, 105])))
+
+    await makeFetch(app)('/').expectHeader('Content-Type', 'application/octet-stream').expectBody('hi')
+  })
+  it('should send only the viewed bytes of a typed array', async () => {
+    const bytes = new Uint8Array([120, 104, 105, 120])
+    const app = runServer((req, res) => send(req, res)(new Uint8Array(bytes.buffer, 1, 2)))
+
+    await makeFetch(app)('/').expectBody('hi')
+  })
+  it('should not send Content-Type on 304 for a buffer response', async () => {
+    const app = new App()
+    app.use((_req, res) => res.set('ETag', '"abc"').send(Buffer.from('Hello World')))
+
+    await makeFetch(app.listen())('/', { headers: { 'If-None-Match': '"abc"', 'Cache-Control': 'max-age=3600' } })
+      .expectStatus(304)
+      .expectHeader('Content-Type', null)
+  })
+  it('should not send Content-Type on 304 for a JSON response', async () => {
+    const app = new App()
+    app.use((_req, res) => res.set('ETag', '"abc"').send({ hello: 'world' }))
+
+    await makeFetch(app.listen())('/', { headers: { 'If-None-Match': '"abc"', 'Cache-Control': 'max-age=3600' } })
+      .expectStatus(304)
+      .expectHeader('Content-Type', null)
+  })
   it('should send a buffer', async () => {
     const app = runServer((req, res) => send(req, res)(Buffer.from('Hello World')))
 
@@ -75,13 +140,8 @@ describe('send(body)', () => {
 
     await makeFetch(app)('/').expectHeader('Content-Type', 'application/custom-binary')
   })
-  it('should handle non-string body that needs toString conversion', async () => {
-    const app = runServer((req, res) => {
-      // Set ETag first to avoid createETag being called on non-string
-      res.setHeader('etag', 'custom-etag')
-      // Send a number which is not a string and not a buffer/object
-      send(req, res)(12345 as unknown as string)
-    })
+  it('should handle a body that needs toString conversion', async () => {
+    const app = runServer((req, res) => send(req, res)(12345n as unknown as string))
 
     await makeFetch(app)('/').expect('12345')
   })
