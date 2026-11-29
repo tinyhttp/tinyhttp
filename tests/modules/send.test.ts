@@ -525,6 +525,35 @@ describe('sendFile(path)', () => {
       .expect('Content-Range', 'bytes 5-10/11')
       .expect(' World')
   })
+  it.each([
+    'bytes=-11',
+    'bytes=-500',
+    'bytes=0-1, -500'
+  ])('should send the whole file for a suffix range at least as long as the file (%s)', async (range) => {
+    const app = runServer((req, res) => sendFile(req, res)(testFilePath))
+    await makeFetch(app)('/', { headers: { Range: range } })
+      .expectStatus(206)
+      .expectHeader('Content-Range', 'bytes 0-10/11')
+      .expectHeader('Content-Length', '11')
+      .expect('Hello World')
+  })
+  it('should send 416 for a zero-length suffix range', async () => {
+    const app = runServer((req, res) => sendFile(req, res)(testFilePath))
+    await makeFetch(app)('/', { headers: { Range: 'bytes=-0' } })
+      .expectStatus(416)
+      .expectHeader('Content-Range', 'bytes */11')
+  })
+  it.each(['bytes=0-4', 'bytes=666-777'])('should ignore Range when the status is not 200 (%s)', async (range) => {
+    const app = runServer((req, res) => {
+      res.statusCode = 404
+      sendFile(req, res)(testFilePath)
+    })
+    await makeFetch(app)('/', { headers: { Range: range } })
+      .expectStatus(404)
+      .expectHeader('Content-Range', null)
+      .expectHeader('Content-Length', '11')
+      .expect('Hello World')
+  })
   it('should set cache header with just maxAge when not immutable and not 0', async () => {
     const app = runServer((req, res) => sendFile(req, res)(testFilePath, { caching: { maxAge: 3600 } }))
     await makeFetch(app)('/').expectHeader('Cache-Control', 'public,max-age=3600')
