@@ -163,6 +163,39 @@ describe('Cookie serializing', () => {
     }
     throw new Error('Did not throw an error')
   })
+  it.each(['a=b', 'a;b', 'a b', 'foo; Domain=evil.com; x'])('should reject cookie name %j', (name) => {
+    expect(() => cookie.serialize(name, 'bar')).toThrow('argument name is invalid')
+  })
+  it.each(['b;c', 'b c', 'b,c', 'b\\c', '"b'])('should reject encoded value %j', (val) => {
+    expect(() => cookie.serialize('foo', val, { encode: (v) => v })).toThrow('argument val is invalid')
+  })
+  it('should accept an empty or quoted value', () => {
+    expect(cookie.serialize('foo', '')).toBe('foo=')
+    expect(cookie.serialize('foo', '"bar"', { encode: (v) => v })).toBe('foo="bar"')
+  })
+  it.each([
+    'example.com; SameSite=None',
+    'example.com ',
+    '-example.com',
+    'exa_mple.com'
+  ])('should reject domain %j', (domain) => {
+    expect(() => cookie.serialize('foo', 'bar', { domain })).toThrow('option domain is invalid')
+  })
+  it.each([
+    'example.com',
+    '.example.com',
+    'sub.example.com',
+    'localhost',
+    '127.0.0.1'
+  ])('should accept domain %j', (domain) => {
+    expect(cookie.serialize('foo', 'bar', { domain })).toBe(`foo=bar; Domain=${domain}`)
+  })
+  it.each(['/; Domain=evil.com', '/foo\nbar'])('should reject path %j', (path) => {
+    expect(() => cookie.serialize('foo', 'bar', { path })).toThrow('option path is invalid')
+  })
+  it('should accept a path with spaces and query-like characters', () => {
+    expect(cookie.serialize('foo', 'bar', { path: '/a b/c?d=e' })).toBe('foo=bar; Path=/a b/c?d=e')
+  })
   it('should serialize a string correctly', () => {
     try {
       const customOpt = { path: 'lorem', domain: 'ipsum', expires: new Date(), sameSite: 'strict' }

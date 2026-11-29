@@ -1,15 +1,19 @@
 const pairSplitRegExp = /; */
 
 /**
- * RegExp to match field-content in RFC 7230 sec 3.2
+ * RegExps for the cookie grammar in RFC 6265 sec 4.1.1, matching the `cookie` module.
+ * None of them accept `;`, so a name, value or attribute can't inject further attributes.
  *
- * field-content = field-vchar [ 1*( SP / HTAB ) field-vchar ]
- * field-vchar   = VCHAR / obs-text
- * obs-text      = %x80-FF
+ * cookie-name  = token (relaxed to any CHAR except CTLs, space, `;` and `=`)
+ * cookie-value = *cookie-octet / ( DQUOTE *cookie-octet DQUOTE )
+ * cookie-octet = %x21 / %x23-2B / %x2D-3A / %x3C-5B / %x5D-7E
+ * domain-av    = "Domain=" subdomain (RFC 1034 sec 3.5, with an optional leading dot)
+ * path-av      = "Path=" <any CHAR except CTLs or ";">
  */
-
-// biome-ignore lint/suspicious/noControlCharactersInRegex: RFC 7230 field-content includes HTAB
-const fieldContentRegExp = /^[\u0009\u0020-\u007e\u0080-\u00ff]+$/
+const cookieNameRegExp = /^[\x21-\x3a\x3c\x3e-\x7e]+$/
+const cookieValueRegExp = /^("?)[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*\1$/
+const domainValueRegExp = /^([.]?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)([.][a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i
+const pathValueRegExp = /^[\x20-\x3a\x3d-\x7e]*$/
 
 function tryDecode(str: string, decode: (str: string) => string) {
   try {
@@ -70,11 +74,11 @@ export type SerializeOptions = Partial<{
 export function serialize(name: string, val: string, opt: SerializeOptions = {}): string {
   if (!opt.encode) opt.encode = encodeURIComponent
 
-  if (!fieldContentRegExp.test(name)) throw new TypeError('argument name is invalid')
+  if (!cookieNameRegExp.test(name)) throw new TypeError('argument name is invalid')
 
   const value = opt.encode(val)
 
-  if (value && !fieldContentRegExp.test(value)) throw new TypeError('argument val is invalid')
+  if (!cookieValueRegExp.test(value)) throw new TypeError('argument val is invalid')
 
   let str = `${name}=${value}`
 
@@ -87,13 +91,13 @@ export function serialize(name: string, val: string, opt: SerializeOptions = {})
   }
 
   if (opt.domain) {
-    if (!fieldContentRegExp.test(opt.domain)) throw new TypeError('option domain is invalid')
+    if (!domainValueRegExp.test(opt.domain)) throw new TypeError('option domain is invalid')
 
     str += `; Domain=${opt.domain}`
   }
 
   if (opt.path) {
-    if (!fieldContentRegExp.test(opt.path)) throw new TypeError('option path is invalid')
+    if (!pathValueRegExp.test(opt.path)) throw new TypeError('option path is invalid')
 
     str += `; Path=${opt.path}`
   }
