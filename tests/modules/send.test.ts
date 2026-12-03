@@ -169,6 +169,15 @@ describe('send(body)', () => {
       .expectHeader('Content-Type', null)
       .expectHeader('Transfer-Encoding', null)
   })
+  it('should send an empty 205 response despite an existing nonzero Content-Length', async () => {
+    const app = runServer((req, res) => {
+      res.statusCode = 205
+      res.setHeader('Content-Length', '11')
+      send(req, res)('Hello World')
+    })
+
+    await makeFetch(app)('/').expectStatus(205).expectHeader('Content-Length', '0').expectBody('')
+  })
   it('should remove some headers for 304 status', async () => {
     const app = runServer((req, res) => {
       res.statusCode = 304
@@ -251,6 +260,18 @@ describe('sendStatus(status)', () => {
     const app = runServer((req, res) => sendStatus(req, res)(418).end())
 
     await makeFetch(app)('/').expect("I'm a Teapot")
+  })
+  it('should send an empty 205 response instead of the status text', async () => {
+    const app = runServer((req, res) => {
+      res.setHeader('Transfer-Encoding', 'chunked')
+      sendStatus(req, res)(205)
+    })
+
+    await makeFetch(app)('/')
+      .expectStatus(205)
+      .expectHeader('Content-Length', '0')
+      .expectHeader('Transfer-Encoding', null)
+      .expectBody('')
   })
   it('should send stringified status code for unsupported status codes', async () => {
     const app = runServer((req, res) => sendStatus(req, res)(999).end())

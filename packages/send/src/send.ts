@@ -28,6 +28,10 @@ export const sendBody =
       res.removeHeader('Content-Length')
       res.removeHeader('Transfer-Encoding')
       body = ''
+    } else if (res.statusCode === 205) {
+      res.removeHeader('Transfer-Encoding')
+      res.setHeader('Content-Length', '0')
+      body = ''
     }
 
     if (req.method === 'HEAD' || body === undefined) res.end('')
