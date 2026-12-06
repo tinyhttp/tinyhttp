@@ -4,7 +4,7 @@
 
 > A rewrite of [dotenv](https://github.com/motdotla/dotenv) module.
 
-Dotenv is a 0-dependency module to load envinronmental variables from `.env` to `process.env`.
+Dotenv is a 0-dependency module to load environmental variables from `.env` to `process.env`.
 
 ## Installation
 

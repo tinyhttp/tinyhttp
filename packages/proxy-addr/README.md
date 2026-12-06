@@ -1,4 +1,4 @@
-# @tinyhttp/proxyaddr
+# @tinyhttp/proxy-addr
 
 > [`proxy-addr`](https://github.com/jshttp/proxy-addr) rewrite in TypeScript
 

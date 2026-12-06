@@ -18,7 +18,7 @@ import { sign, unsign } from '@tinyhttp/cookie-signature'
 
 ### `sign(val, secret)`
 
-Signd the given `val` with `secret`.
+Sign the given `val` with `secret`.
 
 ### `unsign(val, secret)`
 

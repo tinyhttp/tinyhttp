@@ -17,5 +17,5 @@ node index.js
 And in another terminal:
 
 ```sh
-curl -X POST -F "user=admin" -F "pwd=admin" http://localhost:3000
+curl -X POST -d "user=admin&pwd=admin" http://localhost:3000/login
 ```

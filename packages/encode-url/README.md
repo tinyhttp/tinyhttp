@@ -12,4 +12,18 @@ pnpm i @tinyhttp/encode-url
 
 ## API
 
+```ts
+import { encodeUrl } from '@tinyhttp/encode-url'
+```
+
+`encodeUrl(url)` percent-encodes a URL while leaving already-encoded sequences
+untouched.
+
 ## Example
+
+```ts
+import { encodeUrl } from '@tinyhttp/encode-url'
+
+encodeUrl('/foo bar?q=a b')
+// /foo%20bar?q=a%20b
+```

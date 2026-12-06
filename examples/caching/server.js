@@ -1,12 +1,11 @@
 import { App } from '@tinyhttp/app'
 import { lruSend } from 'lru-send'
 
-const URL = 'https://goweather.herokuapp.com/weather/'
 const PORT = 3000
 const app = new App().use(lruSend())
 
 async function getWeatherByCity(city) {
-  const result = await fetch(URL + city)
+  const result = await fetch(`https://wttr.in/${encodeURIComponent(city)}?format=j1`)
   return result.json()
 }
 

@@ -48,9 +48,9 @@ app.delete('/post/:id', async (req, res) => {
 })
 app.get('/post/:id', async (req, res) => {
   res.json(
-    await prisma.post.findOne({
+    await prisma.post.findUnique({
       where: {
-        id: Number(req.params)
+        id: Number(req.params.id)
       }
     })
   )

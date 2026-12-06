@@ -4,12 +4,12 @@ import getSession from 'next-session'
 
 const app = new App()
 
+const session = getSession()
+
 app.use(urlencoded())
 
 app.use(async (req, res, next) => {
-  req.session = await getSession({
-    secret: 'super secret text'
-  })(req, res)
+  await session(req, res)
   next()
 })
 

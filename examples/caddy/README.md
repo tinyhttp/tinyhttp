@@ -1,6 +1,6 @@
-# Multi-process (cluster) example
+# Caddy reverse proxy example
 
-Simple example of a tinyhttp app with Caddy
+Simple example of a tinyhttp app behind a Caddy reverse proxy
 
 ## Prerequisites
 

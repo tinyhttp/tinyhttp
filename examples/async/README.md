@@ -1,6 +1,6 @@
 # Async example
 
-Example of an async middleware that uses file system (in this case, reads a file) for tinyhttp.
+Example of an async route handler that uses the file system (in this case, reads a file) for tinyhttp.
 
 ## Setup
 
