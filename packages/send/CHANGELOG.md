@@ -1,5 +1,15 @@
 # @tinyhttp/send
 
+## 2.2.11
+
+### Patch Changes
+
+- ff89663: Honor If-Range when sending a file. Resume only on an exact strong ETag match or an exact Last-Modified match for a file modified at least one second ago.
+
+  Avoid mutating shared response headers so an earlier partial response cannot leak Content-Range into a later full response.
+- feece5a: Send HTTP 205 Reset Content responses with no body and a zero content length.
+- 6090b2f: Do not set a Content-Encoding header for unchanged file bytes in sendFile. Preserve explicit content codings for pre-encoded files.
+
 ## 2.2.10
 
 ### Patch Changes

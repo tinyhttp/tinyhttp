@@ -1,5 +1,16 @@
 # @tinyhttp/res
 
+## 2.3.2
+
+### Patch Changes
+
+- Updated dependencies [ff89663]
+- Updated dependencies [f01db58]
+- Updated dependencies [feece5a]
+- Updated dependencies [6090b2f]
+  - @tinyhttp/send@2.2.11
+  - @tinyhttp/req@2.2.12
+
 ## 2.3.1
 
 ### Patch Changes

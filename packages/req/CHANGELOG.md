@@ -1,5 +1,11 @@
 # @tinyhttp/req
 
+## 2.2.12
+
+### Patch Changes
+
+- f01db58: Give a nonempty If-None-Match precedence over If-Modified-Since and correctly recognize quoted commas and tabs in entity-tag lists.
+
 ## 2.2.11
 
 ### Patch Changes

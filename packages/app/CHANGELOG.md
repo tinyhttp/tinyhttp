@@ -1,5 +1,14 @@
 # @tinyhttp/app
 
+## 3.0.17
+
+### Patch Changes
+
+- 232648f: Match each path separately when `app.use()` mounts a sub-app on an array of paths. Previously every path used the last path's pattern, so sub-app routes returned 404 under the other paths and middleware in the same call ran more than once.
+- Updated dependencies [f01db58]
+  - @tinyhttp/req@2.2.12
+  - @tinyhttp/res@2.3.2
+
 ## 3.0.16
 
 ### Patch Changes
