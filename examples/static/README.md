@@ -19,6 +19,6 @@ node index.js
 then try to request the file with `curl`:
 
 ```sh
-curl files/hello.txt
+curl http://localhost:3000/files/hello.txt
 # Hello World
 ```

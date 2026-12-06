@@ -78,7 +78,7 @@ preference (most preferred first).
 ## Example
 
 This simple example shows how to use `accepts` to return a different typed
-respond body based on what the client wants to accept. The server lists it's
+respond body based on what the client wants to accept. The server lists its
 preferences in order and will get back the best match between the client and
 server.
 

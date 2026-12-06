@@ -8,20 +8,15 @@ dotenv.config()
 
 const app = new App()
 const port = Number.parseInt(process.env.PORT, 10) || 3000
-let db
-let coll
 
 // connect to mongodb
-const client = new mongodb.MongoClient(process.env.DB_URI, {
-  useUnifiedTopology: true
-})
+const client = new mongodb.MongoClient(process.env.DB_URI)
 
-client.connect(async (err) => {
-  assert.notStrictEqual(null, err)
-  console.log('successfully connected to MongoDB')
-  db = client.db('notes')
-  coll = db.collection('notes')
-})
+await client.connect()
+console.log('successfully connected to MongoDB')
+
+const db = client.db('notes')
+const coll = db.collection('notes')
 
 // get all notes
 app.get('/notes', async (_, res, next) => {
@@ -41,7 +36,7 @@ app.post('/notes', async (req, res, next) => {
   try {
     const { title, desc } = req.body
     const r = await coll.insertOne({ title, desc })
-    assert.strictEqual(1, r.insertedCount)
+    assert.strictEqual(r.acknowledged, true)
     res.send(`Note with title of "${title}" has been added`)
   } catch (err) {
     next(err)
@@ -67,7 +62,7 @@ app.put('/notes', async (req, res, next) => {
     await coll.findOneAndUpdate(
       { _id: new mongodb.ObjectId(id) },
       { $set: { title, desc } },
-      { returnOriginal: false, upsert: true }
+      { returnDocument: 'after', upsert: true }
     )
     res.send(`Note with title of ${title} has been updated`)
   } catch (err) {

@@ -24,8 +24,8 @@ node index.js
 
 - `GET /notes` - list notes with 2 properties which are title and desc.
 
-- `POST /notes` - create a post using the data from `title` and `desc` query
+- `POST /notes` - create a note using the `title` and `desc` body fields
 
-- `DELETE /notes` - delete a note with specified ID
+- `DELETE /notes` - delete a note with the `id` body field
 
-- `PUT /notes` - update a note by ID
+- `PUT /notes` - update a note with the `id`, `title` and `desc` body fields

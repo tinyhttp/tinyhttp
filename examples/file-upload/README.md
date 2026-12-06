@@ -28,10 +28,11 @@ Output should be something like this:
   "files": {
     "file": {
       "size": 705,
-      "path": "/tmp/upload_09830274c55da0f3ffdc1d45ebe2bbe9",
-      "name": "index.js",
-      "type": "application/octet-stream",
-      "mtime": "2020-09-08T19:36:52.735Z"
+      "filepath": "/tmp/upload_09830274c55da0f3ffdc1d45ebe2bbe9",
+      "newFilename": "upload_09830274c55da0f3ffdc1d45ebe2bbe9",
+      "mimetype": "application/octet-stream",
+      "mtime": "2020-09-08T19:36:52.735Z",
+      "originalFilename": "index.js"
     }
   }
 }

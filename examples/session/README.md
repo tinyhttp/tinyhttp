@@ -27,5 +27,5 @@ From the response of the above command, note the value of the `sid` cookie value
 2. To verify session (replace the cookie value obtained from the above output)
 
 ```sh
-curl -H 'Cookie: micro.sid=COOKIE_VALUE_HERE' http://localhost:3000/admin
+curl -H 'Cookie: sid=COOKIE_VALUE_HERE' http://localhost:3000/admin
 ```

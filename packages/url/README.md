@@ -1,8 +1,8 @@
-# @tinyhttp/req
+# @tinyhttp/url
 
-[![npm (scoped)][npm-badge]](https://npmjs.com/package/@tinyhttp/req) [![npm][dl-badge]](https://npmjs.com/package/@tinyhttp/req) [![][web-badge]](https://tinyhttp.v1rtl.site/mw/req)
+[![npm (scoped)][npm-badge]](https://npmjs.com/package/@tinyhttp/url) [![npm][dl-badge]](https://npmjs.com/package/@tinyhttp/url) [![][web-badge]](https://tinyhttp.v1rtl.site/docs/api/request.html)
 
-URL extensions for to parse query parameters, URL parameters, and more.
+URL extensions for parsing query parameters, URL parameters, and more.
 
 ## Install
 
@@ -10,6 +10,24 @@ URL extensions for to parse query parameters, URL parameters, and more.
 pnpm i @tinyhttp/url
 ```
 
-[npm-badge]: https://img.shields.io/npm/v/@tinyhttp/req?style=flat-square
-[dl-badge]: https://img.shields.io/npm/dt/@tinyhttp/req?style=flat-square
+## API
+
+```ts
+import { getPathname, getQueryParams, getURLParams } from '@tinyhttp/url'
+```
+
+- `getURLParams(regex, url)` extracts named route parameters using a
+  `regexparam` pattern.
+- `getPathname(url)` returns the URL without its query string.
+- `getQueryParams(url)` parses the query string into an object.
+
+```ts
+import { getPathname, getQueryParams } from '@tinyhttp/url'
+
+getPathname('/posts?page=2') // '/posts'
+getQueryParams('/posts?page=2') // { page: '2' }
+```
+
+[npm-badge]: https://img.shields.io/npm/v/@tinyhttp/url?style=flat-square
+[dl-badge]: https://img.shields.io/npm/dt/@tinyhttp/url?style=flat-square
 [web-badge]: https://img.shields.io/badge/website-visit-hotpink?style=flat-square

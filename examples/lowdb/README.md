@@ -22,7 +22,7 @@ node index.js
 
 `GET /:id` will return a post with specified id
 
-`POST /` will insert a new post using the `title` query
+`POST /` will insert a new post using the `title` body field
 
 `PUT /:id` will like a post with specified id
 

@@ -2,7 +2,7 @@
 
 [![npm (scoped)][npm-badge]](https://npmjs.com/package/@tinyhttp/send)
 [![npm][dl-badge]](https://npmjs.com/package/@tinyhttp/send)
-[![][web-badge]](https://tinyhttp.v1rtl.site/mw/send)
+[![][web-badge]](https://tinyhttp.v1rtl.site/docs/api/response.html)
 
 Extensions for sending a response, including `send`, `sendStatus`, `status`,
 `sendFile` and `json`. Works with any backend framework.
@@ -19,7 +19,7 @@ pnpm i @tinyhttp/send
 import { json, send, sendStatus, status } from '@tinyhttp/send'
 ```
 
-### `send(body)` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs#ressend)
+### `send(body)` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs/api/response.html#res-send)
 
 Sends the HTTP response.
 
@@ -35,7 +35,7 @@ res.status(404).send('Sorry, we cannot find that!')
 res.status(500).send({ error: 'something blew up' })
 ```
 
-### `json(body)` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs#resjson)
+### `json(body)` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs/api/response.html#res-json)
 
 Sends a JSON response. This method sends a response (with the correct
 content-type) that is the parameter converted to a JSON string using
@@ -52,7 +52,7 @@ res.json({ user: 'tobi' })
 res.status(500).json({ error: 'message' })
 ```
 
-### `status(number)` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs#resstatus)
+### `status(number)` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs/api/response.html#res-status)
 
 Sets the HTTP status for the response. It is a chainable alias of Node’s
 `response.statusCode`.
@@ -64,7 +64,7 @@ res.status(403).end()
 res.status(400).send('Bad Request')
 ```
 
-### `sendStatus` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs#ressendstatus)
+### `sendStatus` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs/api/response.html#res-sendstatus)
 
 Sets the response HTTP status code to statusCode and send its string
 representation as the response body.
@@ -81,7 +81,7 @@ res.sendStatus(500) // equivalent to res.status(500).send('Internal Server Error
 If an unsupported status code is specified, the HTTP status is still set to
 statusCode and the string version of the code is sent as the response body.
 
-### `sendFile` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs#ressendfile)
+### `sendFile` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs/api/response.html#res-sendfile)
 
 Sends a file by piping a stream to response. It also checks for extension to set
 a proper `Content-Type` header.

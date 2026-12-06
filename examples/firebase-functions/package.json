@@ -1,5 +1,6 @@
 {
   "name": "firebase-function-example",
+  "main": "lib/index.js",
   "scripts": {
     "build": "tsc",
     "serve": "npm run build && firebase emulators:start --only functions",
@@ -9,7 +10,7 @@
     "logs": "firebase functions:log"
   },
   "engines": {
-    "node": ">=12"
+    "node": "22"
   },
   "type": "module",
   "dependencies": {

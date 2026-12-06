@@ -30,7 +30,7 @@ middleware search.
 
 ## Install
 
-[Node.js 16+](https://node.green/#ES2022) is required.
+[Node.js 16.10+](https://node.green/#ES2022) is required.
 
 ```sh
 pnpm i @tinyhttp/app

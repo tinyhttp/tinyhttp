@@ -7,7 +7,7 @@ Simple tinyhttp app using [Malibu](https://github.com/tinyhttp/malibu) as the CS
 ### Install dependencies
 
 ```sh
-tinyhttp new malibu
+tinyhttp new csrf
 ```
 
 ## Run
@@ -24,6 +24,13 @@ node index.js
 
 ### Example request:
 
+The token is returned in the response body and is also stored in the signed
+`_csrf` cookie, so the request has to send both:
+
 ```sh
-curl --header 'csrf-token: csrf_token_from_get_request' --request POST http://localhost:3000/
+# Save the CSRF cookie and read the token from the response body
+curl -c cookies.txt http://localhost:3000/
+
+# Replace <token> with the value from the previous response
+curl -b cookies.txt --header 'csrf-token: <token>' --request POST http://localhost:3000/
 ```

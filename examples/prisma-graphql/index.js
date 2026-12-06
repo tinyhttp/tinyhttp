@@ -52,7 +52,6 @@ app.use(
   '/graphql',
   createHandler({
     schema,
-    graphiql: { headerEditorEnabled: true },
     rootValue
   })
 )
@@ -102,7 +101,7 @@ async function handleDeletePostById(params) {
 
 async function handleGetPostById(params) {
   const { id } = params
-  const post = await prisma.post.findOne({
+  const post = await prisma.post.findUnique({
     where: {
       id: Number(id)
     }

@@ -1,6 +1,6 @@
 {
   "name": "elasticsearch",
-  "main": "index.js",
+  "main": "server.js",
   "type": "module",
   "private": true,
   "dependencies": {
@@ -10,6 +10,6 @@
     "milliparsec": "^5.0.2"
   },
   "scripts": {
-    "start": "node index.js"
+    "start": "node server.js"
   }
 }

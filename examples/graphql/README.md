@@ -1,6 +1,6 @@
 # GraphQL example
 
-Basic [GraphQL](https://graphql.org) API with tinyhttp and [express-graphql](https://github.com/graphql/express-graphql).
+Basic [GraphQL](https://graphql.org) API with tinyhttp and [graphql-http](https://github.com/graphql/graphql-http).
 
 ## Setup
 
@@ -14,7 +14,7 @@ tinyhttp new graphql
 node index.js
 ```
 
-Open [GraphiQL](http://localhost:3000/graphql) in the browser, or try with `curl`:
+Query it with `curl`:
 
 ```sh
 curl 'http://localhost:3000/graphql?query={%0A++hello%0A}'

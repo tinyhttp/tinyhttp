@@ -1,4 +1,4 @@
-# EJS example
+# Pug example
 
 Basic example of using tinyhttp and the [Pug](https://pugjs.org) template engine.
 
