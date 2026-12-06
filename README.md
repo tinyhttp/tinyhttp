@@ -21,7 +21,7 @@ written in TypeScript and compiled to native ESM with a minimal install and runt
 - ↪ Async error handling support
 - ☑ ESM-only
 - 🚀 No legacy compat or useless polyfills
-- 🤏 Minimal dependencies (3x less than express v5)
+- 🤏 Minimal dependencies (4x fewer than Express 5)
 - 🔨 Types out of the box
 - 🔥 Middlewares for common tasks
 
