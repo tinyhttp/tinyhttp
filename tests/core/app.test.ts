@@ -881,41 +881,44 @@ describe('Subapps', () => {
     describe.each([
       { verb: (app: App) => app.get.bind(app), name: '.get', fetchWithVerb: 'get' },
       { verb: (app: App) => app.all.bind(app), name: '.all', fetchWithVerb: 'get' }
-    ])('when sub-app registers middleware with $name', ({
-      verb,
-      fetchWithVerb
-    }: {
-      verb: (app: App) => (...args: Parameters<RouterMethod<Request, Response>>) => App
-      fetchWithVerb: string
-    }) => {
-      it("should continue middleware execution when '.use'd sub-app middleware is exhausted", async () => {
-        const app = new App()
+    ])(
+      'when sub-app registers middleware with $name',
+      ({
+        verb,
+        fetchWithVerb
+      }: {
+        verb: (app: App) => (...args: Parameters<RouterMethod<Request, Response>>) => App
+        fetchWithVerb: string
+      }) => {
+        it("should continue middleware execution when '.use'd sub-app middleware is exhausted", async () => {
+          const app = new App()
 
-        const subApp = new App()
-        verb(subApp)((_req, res) => res.send('foo'))
+          const subApp = new App()
+          verb(subApp)((_req, res) => res.send('foo'))
 
-        app.use('/', subApp)
-        verb(app)('/bar', (_req, res) => res.send('bar'))
+          app.use('/', subApp)
+          verb(app)('/bar', (_req, res) => res.send('bar'))
 
-        const fetch = makeFetch(app.listen())
+          const fetch = makeFetch(app.listen())
 
-        await fetch('/', { method: fetchWithVerb }).expect(200, 'foo')
-        await fetch('/bar', { method: fetchWithVerb }).expect(200, 'bar')
-      })
-      it("should continue middleware execution when '.route' sub-app middleware is exhausted", async () => {
-        const app = new App()
+          await fetch('/', { method: fetchWithVerb }).expect(200, 'foo')
+          await fetch('/bar', { method: fetchWithVerb }).expect(200, 'bar')
+        })
+        it("should continue middleware execution when '.route' sub-app middleware is exhausted", async () => {
+          const app = new App()
 
-        const subApp = app.route('/')
-        verb(subApp)((_req, res) => res.send('foo'))
+          const subApp = app.route('/')
+          verb(subApp)((_req, res) => res.send('foo'))
 
-        verb(app)('/bar', (_req, res) => res.send('bar'))
+          verb(app)('/bar', (_req, res) => res.send('bar'))
 
-        const fetch = makeFetch(app.listen())
+          const fetch = makeFetch(app.listen())
 
-        await fetch('/', { method: fetchWithVerb }).expect(200, 'foo')
-        await fetch('/bar', { method: fetchWithVerb }).expect(200, 'bar')
-      })
-    })
+          await fetch('/', { method: fetchWithVerb }).expect(200, 'foo')
+          await fetch('/bar', { method: fetchWithVerb }).expect(200, 'bar')
+        })
+      }
+    )
   })
   it('multiple sub-apps mount on root', async () => {
     const app = new App()
@@ -1734,40 +1737,40 @@ describe('App.use with array of paths', () => {
     await fetch('/single').expect(200, 'matched single path')
     await fetch('/single/nested').expect(200, 'matched single path')
   })
-  it.each([
-    [['/a', '/b']],
-    [['/a', '/b', '/c']]
-  ])('should mount a sub-app and its middleware on every path in %j', async (paths) => {
-    const app = new App()
-    const subapp = new App()
-    let calls = 0
+  it.each([[['/a', '/b']], [['/a', '/b', '/c']]])(
+    'should mount a sub-app and its middleware on every path in %j',
+    async (paths) => {
+      const app = new App()
+      const subapp = new App()
+      let calls = 0
 
-    subapp.get('/x', (_req, res) => void res.send('sub'))
-    app.use(
-      paths,
-      (req, res, next) => {
-        calls++
-        if (req.headers['x-pass']) next()
-        else res.status(403).send('stopped')
-      },
-      subapp
-    )
-    for (const path of paths) app.get(`${path}/page`, (_req, res) => void res.send('page'))
+      subapp.get('/x', (_req, res) => void res.send('sub'))
+      app.use(
+        paths,
+        (req, res, next) => {
+          calls++
+          if (req.headers['x-pass']) next()
+          else res.status(403).send('stopped')
+        },
+        subapp
+      )
+      for (const path of paths) app.get(`${path}/page`, (_req, res) => void res.send('page'))
 
-    const server = app.listen()
-    const fetch = makeFetch(server)
+      const server = app.listen()
+      const fetch = makeFetch(server)
 
-    for (const path of paths) {
-      calls = 0
-      await fetch(`${path}/page`).expect(403, 'stopped')
-      expect(calls).toBe(1)
+      for (const path of paths) {
+        calls = 0
+        await fetch(`${path}/page`).expect(403, 'stopped')
+        expect(calls).toBe(1)
 
-      calls = 0
-      await fetch(`${path}/x`, { headers: { 'x-pass': '1' } }).expect(200, 'sub')
-      expect(calls).toBe(1)
+        calls = 0
+        await fetch(`${path}/x`, { headers: { 'x-pass': '1' } }).expect(200, 'sub')
+        expect(calls).toBe(1)
+      }
+      server.close()
     }
-    server.close()
-  })
+  )
 })
 
 describe('App settings', () => {

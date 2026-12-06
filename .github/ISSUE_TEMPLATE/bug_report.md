@@ -1,9 +1,9 @@
 ---
 name: Bug report
 about: Something not working? File an bug report
-title: ''
+title: ""
 labels: bug
-assignees: ''
+assignees: ""
 ---
 
 **Describe the bug**

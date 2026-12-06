@@ -19,4 +19,4 @@ import type { Response } from './response.js'
 export type Handler = RHandler<Request, Response>
 export type AsyncHandler = RAsyncHandler<Request, Response>
 export type SyncHandler = RSyncHandler<Request, Response>
-export type { NextFunction, Middleware, Request, Response }
+export type { Middleware, NextFunction, Request, Response }

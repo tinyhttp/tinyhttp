@@ -4,5 +4,6 @@
   "commit": false,
   "access": "public",
   "baseBranch": "master",
-  "updateInternalDependencies": "patch"
+  "updateInternalDependencies": "patch",
+  "format": false
 }

@@ -232,5 +232,4 @@ export function proxyaddr(req: Req, trust: Trust): string {
   return addrs[addrs.length - 1]
 }
 
-export { alladdrs as all }
-export { compile }
+export { alladdrs as all, compile }
