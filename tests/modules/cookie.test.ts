@@ -173,23 +173,18 @@ describe('Cookie serializing', () => {
     expect(cookie.serialize('foo', '')).toBe('foo=')
     expect(cookie.serialize('foo', '"bar"', { encode: (v) => v })).toBe('foo="bar"')
   })
-  it.each([
-    'example.com; SameSite=None',
-    'example.com ',
-    '-example.com',
-    'exa_mple.com'
-  ])('should reject domain %j', (domain) => {
-    expect(() => cookie.serialize('foo', 'bar', { domain })).toThrow('option domain is invalid')
-  })
-  it.each([
-    'example.com',
-    '.example.com',
-    'sub.example.com',
-    'localhost',
-    '127.0.0.1'
-  ])('should accept domain %j', (domain) => {
-    expect(cookie.serialize('foo', 'bar', { domain })).toBe(`foo=bar; Domain=${domain}`)
-  })
+  it.each(['example.com; SameSite=None', 'example.com ', '-example.com', 'exa_mple.com'])(
+    'should reject domain %j',
+    (domain) => {
+      expect(() => cookie.serialize('foo', 'bar', { domain })).toThrow('option domain is invalid')
+    }
+  )
+  it.each(['example.com', '.example.com', 'sub.example.com', 'localhost', '127.0.0.1'])(
+    'should accept domain %j',
+    (domain) => {
+      expect(cookie.serialize('foo', 'bar', { domain })).toBe(`foo=bar; Domain=${domain}`)
+    }
+  )
   it.each(['/; Domain=evil.com', '/foo\nbar'])('should reject path %j', (path) => {
     expect(() => cookie.serialize('foo', 'bar', { path })).toThrow('option path is invalid')
   })

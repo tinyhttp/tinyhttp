@@ -15,7 +15,7 @@
 ### Minor Changes
 
 - a657eff: Build the `Content-Disposition` header with [`content-disposition@3`](https://github.com/jshttp/content-disposition) instead of `@tinyhttp/content-disposition`, which is deprecated.
-  
+
   `res.attachment` and `res.download` now send plain filenames without quotes (`attachment; filename=favicon.ico`), and add an ASCII fallback plus `filename*` for non-ASCII names. `res.download(path, name)` also strips the directory from `name`, so a custom filename containing a path no longer leaks it to the client.
 
 ### Patch Changes
@@ -29,7 +29,7 @@
 ### Patch Changes
 
 - ae7f7a0: fix: do not modify the options passed to `res.cookie`
-  
+
   `res.cookie` converted `maxAge` from milliseconds to seconds and set `expires`
   and `path` on the options object it was given. When the same object was reused,
   which is common for a shared cookie config, `maxAge` was divided by 1000 again
@@ -46,7 +46,6 @@
   (route params, query strings, cookies, etc.) byte-for-byte into the response
   body with no escaping and no `Content-Type`, which browsers could MIME-sniff
   as HTML and execute (reflected XSS).
-
   - Escape all reflected error content using the existing `escapeHTML` helper.
   - Always set `Content-Type: text/plain; charset=utf-8` and
     `X-Content-Type-Options: nosniff` on error responses.

@@ -1,2 +1,6 @@
-custom: ["https://v1rtl.site/support", "https://drips.network/app/projects/github/tinyhttp/tinyhttp"]
+custom:
+  [
+    "https://v1rtl.site/support",
+    "https://drips.network/app/projects/github/tinyhttp/tinyhttp",
+  ]
 github: [tinyhttp, talentlessguy, aldy505, rocktimsaikia]

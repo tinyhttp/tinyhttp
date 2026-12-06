@@ -405,18 +405,17 @@ describe('sendFile(path)', () => {
     await makeFetch(app)('/').expectHeader(HEADER_NAME, HEADER_VALUE)
   })
 
-  it.each([
-    'items=0-4',
-    'items=666-777',
-    'items=10-5'
-  ])('should ignore an unsupported range unit (%s)', async (range) => {
-    const app = runServer((req, res) => sendFile(req, res)(testFilePath))
-    await makeFetch(app)('/', { headers: { Range: range } })
-      .expectStatus(200)
-      .expectHeader('Content-Range', null)
-      .expectHeader('Content-Length', '11')
-      .expect('Hello World')
-  })
+  it.each(['items=0-4', 'items=666-777', 'items=10-5'])(
+    'should ignore an unsupported range unit (%s)',
+    async (range) => {
+      const app = runServer((req, res) => sendFile(req, res)(testFilePath))
+      await makeFetch(app)('/', { headers: { Range: range } })
+        .expectStatus(200)
+        .expectHeader('Content-Range', null)
+        .expectHeader('Content-Length', '11')
+        .expect('Hello World')
+    }
+  )
   it.each([
     ['HEAD', 'bytes=0-4'],
     ['HEAD', 'bytes=666-777'],
@@ -705,18 +704,17 @@ describe('sendFile(path)', () => {
       .expect('Content-Range', 'bytes 5-10/11')
       .expect(' World')
   })
-  it.each([
-    'bytes=-11',
-    'bytes=-500',
-    'bytes=0-1, -500'
-  ])('should send the whole file for a suffix range at least as long as the file (%s)', async (range) => {
-    const app = runServer((req, res) => sendFile(req, res)(testFilePath))
-    await makeFetch(app)('/', { headers: { Range: range } })
-      .expectStatus(206)
-      .expectHeader('Content-Range', 'bytes 0-10/11')
-      .expectHeader('Content-Length', '11')
-      .expect('Hello World')
-  })
+  it.each(['bytes=-11', 'bytes=-500', 'bytes=0-1, -500'])(
+    'should send the whole file for a suffix range at least as long as the file (%s)',
+    async (range) => {
+      const app = runServer((req, res) => sendFile(req, res)(testFilePath))
+      await makeFetch(app)('/', { headers: { Range: range } })
+        .expectStatus(206)
+        .expectHeader('Content-Range', 'bytes 0-10/11')
+        .expectHeader('Content-Length', '11')
+        .expect('Hello World')
+    }
+  )
   it('should send 416 for a zero-length suffix range', async () => {
     const app = runServer((req, res) => sendFile(req, res)(testFilePath))
     await makeFetch(app)('/', { headers: { Range: 'bytes=-0' } })
