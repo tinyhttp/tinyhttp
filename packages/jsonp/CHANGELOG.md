@@ -1,5 +1,12 @@
 # @tinyhttp/jsonp
 
+## 2.1.33
+
+### Patch Changes
+
+- Updated dependencies [232648f]
+  - @tinyhttp/app@3.0.17
+
 ## 2.1.32
 
 ### Patch Changes
