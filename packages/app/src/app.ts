@@ -350,23 +350,26 @@ export class App<Req extends Request = Request, Res extends Response = Response>
       req.originalUrl = req.baseUrl + req.url
       const pathname = getPathname(req.url)
 
-      // url was rewritten, rematch the middleware that has not run yet
-      if (queuedPathname !== undefined && pathname !== queuedPathname) {
-        mw.length = idx
-        req.params = {}
-      }
-      queuedPathname = pathname
+      // Match the middleware once per pathname. While the pathname stays the same, everything that
+      // matches it is already queued.
+      if (pathname !== queuedPathname) {
+        // url was rewritten, rematch the middleware that has not run yet
+        if (queuedPathname !== undefined) {
+          mw.length = idx
+          req.params = {}
+        }
+        queuedPathname = pathname
 
-      const matched = this.#find(pathname, req.method as string, mw)
+        const matched = this.#find(pathname, req.method as string, mw)
 
-      if (matched.length && matched[0] !== null) {
-        mw.push(...matched, HEAD_HANDLER_MW)
-      } else if (this.parent == null) {
-        mw.push({
-          handler: this.noMatchHandler,
-          type: 'route',
-          path: '/'
-        })
+        if (matched.length) mw.push(...matched, HEAD_HANDLER_MW)
+        if (this.parent == null) {
+          mw.push({
+            handler: this.noMatchHandler,
+            type: 'route',
+            path: '/'
+          })
+        }
       }
 
       void handle(mw[idx++], pathname)

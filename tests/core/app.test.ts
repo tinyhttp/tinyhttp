@@ -3,7 +3,7 @@ import http from 'node:http'
 import { join } from 'node:path'
 import { renderFile } from 'eta'
 import { makeFetch } from 'supertest-fetch'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { App, type Request, type Response } from '../../packages/app/src/index'
 import { View } from '../../packages/app/src/view'
 import type { RouterMethod } from '../../packages/router/src'
@@ -165,6 +165,29 @@ describe('Testing App routing', () => {
 
     await fetch('/abc/def').expect(200, 'Hello world')
     await fetch('/abcdef').expect(404)
+  })
+  it('matches the middleware against the url once per request', async () => {
+    const app = new App()
+
+    app.use((_req, _res, next) => next())
+    app.use((_req, _res, next) => next())
+    app.get('/', (_req, res) => void res.send('Hello world'))
+
+    const test = vi.spyOn(app.middleware[2].regex!.pattern, 'test')
+
+    await makeFetch(app.listen())('/').expect(200, 'Hello world')
+    expect(test).toHaveBeenCalledTimes(1)
+  })
+  it('responds with 404 once every matched middleware has called next', async () => {
+    const app = new App()
+
+    app.use((_req, _res, next) => next())
+    app.get('/', (_req, _res, next) => next())
+
+    const fetch = makeFetch(app.listen())
+
+    await fetch('/').expect(404)
+    await fetch('/', { method: 'HEAD' }).expect(204)
   })
   describe('middleware mounted on a path', () => {
     it('runs the remaining middleware for requests under the mount path', async () => {
