@@ -8,7 +8,6 @@ import type { TemplateEngineOptions } from './index.js'
 import type { ErrorHandler } from './onError.js'
 import { onErrorHandler } from './onError.js'
 import type { Request, URLParams } from './request.js'
-import { getURLParams } from './request.js'
 import type { Response } from './response.js'
 import type { AppConstructor, AppInterface, AppRenderOptions, AppSettings, TemplateEngine } from './types.js'
 import { View } from './view.js'
@@ -22,6 +21,17 @@ const lead = (x: string) => (x.charCodeAt(0) === 47 ? x : `/${x}`)
 const trail = (x: string) => (x.charCodeAt(x.length - 1) === 47 ? x.substring(0, x.length - 1) : x)
 
 const mount = (fn: App | Handler) => (fn instanceof App ? fn.attach : fn)
+
+/**
+ * Decode named route params from a match of the route regex
+ */
+const decodeParams = (keys: string[], match: RegExpExecArray): URLParams => {
+  const params: URLParams = {}
+  for (let i = 0; i < keys.length; i++) {
+    if (match[i + 1]) params[keys[i]] = decodeURIComponent(match[i + 1])
+  }
+  return params
+}
 
 const applyHandler = <Req, Res>(h: Handler<Req, Res>, req: Req, res: Res, next: NextFunction) => {
   if (h[Symbol.toStringTag] === 'AsyncFunction') return (h(req, res, next) as Promise<void>).catch(next)
@@ -306,36 +316,42 @@ export class App<Req extends Request = Request, Res extends Response = Response>
 
     // Holds the url state the running middleware was invoked with, so that the url can be
     // restored once the middleware hands the request back to the app.
-    let current: { url: string; baseUrl: string; entryUrl: string } | null = null
+    let currentUrl = ''
+    let currentBaseUrl = ''
+    let currentEntryUrl: string | null = null
 
     const handle = (middleware: Middleware, pathname: string) => {
       const { path, handler, regex } = middleware
 
-      let params: URLParams
+      const match = regex?.pattern.exec(pathname)
 
-      try {
-        params = regex ? getURLParams(regex, pathname) : {}
-      } catch (e) {
-        console.error(e)
-        if (e instanceof URIError) return res.sendStatus(400)
-        throw e
+      let params: URLParams | undefined
+
+      if (match && regex?.keys && regex.keys.length > 0) {
+        try {
+          params = decodeParams(regex.keys, match)
+        } catch (e) {
+          console.error(e)
+          if (e instanceof URIError) return res.sendStatus(400)
+          throw e
+        }
       }
 
       // params are decoded, use the length of the raw match
-      const prefixLength = regex?.pattern.exec(pathname)?.[0].length ?? (path as string).length
+      const prefixLength = match?.[0].length ?? (path as string).length
 
-      // biome-ignore lint/suspicious/noAssignInExpressions: its faster this way
-      Object.assign((req.params ??= {}), params)
+      req.params ??= {}
+      if (params) Object.assign(req.params, params)
 
-      const prevUrl = req.url
-      const prevBaseUrl = req.baseUrl
+      currentUrl = req.url
+      currentBaseUrl = req.baseUrl
 
       if (middleware.type === 'mw') {
         req.url = lead(req.originalUrl.slice(prefixLength))
         req.baseUrl = trail(req.originalUrl.slice(0, prefixLength))
       }
 
-      current = { url: prevUrl, baseUrl: prevBaseUrl, entryUrl: req.url }
+      currentEntryUrl = req.url
 
       req.path ??= pathname
       if (this.settings?.enableReqRoute) req.route = middleware
@@ -387,12 +403,12 @@ export class App<Req extends Request = Request, Res extends Response = Response>
       // A middleware mounted on a path is given the url relative to that path. When it hands
       // the request back without rewriting the url itself, the original url is restored so
       // that the remaining middleware and routes are matched against it.
-      if (current !== null) {
-        if (req.url === current.entryUrl) {
-          req.url = current.url
-          req.baseUrl = current.baseUrl
+      if (currentEntryUrl !== null) {
+        if (req.url === currentEntryUrl) {
+          req.url = currentUrl
+          req.baseUrl = currentBaseUrl
         }
-        current = null
+        currentEntryUrl = null
       }
 
       if (idx >= mw.length) {
