@@ -1,5 +1,13 @@
 # @tinyhttp/app
 
+## 3.0.18
+
+### Patch Changes
+
+- 6694aba: Define the request and response extensions on shared prototypes instead of creating about 25 closures and two property descriptors on every request. Methods are created when they are read, so they stay bound when detached from `req` or `res`. `app.listen()` creates its server with request and response classes that already have the extensions.
+- 43da118: Match the middleware against the request url once instead of after every `next()` call. Matching again is now limited to when a middleware rewrites the url.
+- d552132: Run the route regex once when a middleware is called rather than twice, and skip creating params for routes without parameters.
+
 ## 3.0.17
 
 ### Patch Changes
