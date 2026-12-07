@@ -1176,6 +1176,15 @@ describe('Subapps', () => {
     const fetch = makeFetch(server)
     await fetch('/%').expect(400, 'Bad Request')
   })
+  it('leaves optional params that are not in the url out of req.params', async () => {
+    const app = new App()
+
+    app.get('/user/:id?', (req, res) => res.json(req.params))
+
+    const fetch = makeFetch(app.listen())
+    await fetch('/user').expect(200, {})
+    await fetch('/user/1').expect(200, { id: '1' })
+  })
   it('short-circuits HEAD requests with 204 when chain falls through', async () => {
     const app = new App()
     app.use((_req, _res, next) => next?.())
