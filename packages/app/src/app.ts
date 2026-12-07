@@ -3,7 +3,7 @@ import { getPathname } from '@tinyhttp/req'
 import type { Handler, Middleware, NextFunction, UseMethodParams } from '@tinyhttp/router'
 import { pushMiddleware, Router } from '@tinyhttp/router'
 import { parse as rg } from 'regexparam'
-import { extendMiddleware } from './extend.js'
+import { ExtendedIncomingMessage, ExtendedServerResponse, extendMiddleware } from './extend.js'
 import type { TemplateEngineOptions } from './index.js'
 import type { ErrorHandler } from './onError.js'
 import { onErrorHandler } from './onError.js'
@@ -404,6 +404,10 @@ export class App<Req extends Request = Request, Res extends Response = Response>
   }
 
   listen(port?: number, cb?: () => void, host?: string) {
-    return createServer().on('request', this.attach).listen(port, host, cb)
+    // a server creating already extended requests and responses saves extending each of them
+    const server = this.applyExtensions
+      ? createServer()
+      : createServer({ IncomingMessage: ExtendedIncomingMessage, ServerResponse: ExtendedServerResponse })
+    return server.on('request', this.attach).listen(port, host, cb)
   }
 }

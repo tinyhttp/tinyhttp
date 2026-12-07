@@ -465,14 +465,7 @@ describe('Request properties', () => {
       await fetch('/').expect(200, 'secure: false')
     })
     it('req.secure is true when connection is encrypted (HTTPS)', async () => {
-      const { getRequestHeader }: typeof req = await vi.importActual('../../packages/req/src')
-      vi.mocked(req.getRequestHeader).mockImplementation((r) => {
-        // simulate an HTTPS connection
-        ;((r as Request).socket as Request['socket'] & { encrypted: boolean }).encrypted = true
-        return getRequestHeader(r)
-      })
-
-      const { fetch } = InitAppAndTest(
+      const { fetch, server } = InitAppAndTest(
         (req, res) => {
           res.send(`protocol: ${req.protocol}, secure: ${req.secure}`)
         },
@@ -480,6 +473,10 @@ describe('Request properties', () => {
         'GET',
         options
       )
+      // simulate an HTTPS connection
+      server.on('connection', (socket) => {
+        socket.encrypted = true
+      })
 
       await fetch('/').expect(200, 'protocol: https, secure: true')
     })

@@ -86,6 +86,15 @@ describe('Testing App', () => {
 
     await makeFetch(server)('/').expect(404)
   })
+  it('extends req and res of a server not created by the app', async () => {
+    const app = new App()
+
+    app.get('/', (req, res) => res.status(201).json({ query: req.query, accepts: req.accepts('json') }))
+
+    const server = http.createServer(app.attach)
+
+    await makeFetch(server)('/?a=1').expect(201, { query: { a: '1' }, accepts: 'json' })
+  })
   it('req and res inherit properties from previous middlewares', async () => {
     const app = new App()
 
@@ -1866,6 +1875,86 @@ describe('App settings', () => {
       const server = app.listen()
       await makeFetch(server)('/').expect(200)
       expect(extensionsCalled).toBe(true)
+    })
+  })
+  describe('request and response extensions', () => {
+    it('adds the methods and properties to req and res', async () => {
+      const reqMethods = ['get', 'is', 'range', 'accepts', 'acceptsCharsets', 'acceptsEncodings', 'acceptsLanguages']
+      const resMethods = [
+        'get',
+        'header',
+        'set',
+        'send',
+        'json',
+        'status',
+        'sendStatus',
+        'sendFile',
+        'type',
+        'location',
+        'links',
+        'vary',
+        'cookie',
+        'clearCookie',
+        'render',
+        'format',
+        'redirect',
+        'attachment',
+        'download',
+        'append'
+      ]
+      const { fetch } = InitAppAndTest((req, res) => {
+        for (const name of reqMethods) expect(req[name], `req.${name}`).toBeTypeOf('function')
+        for (const name of resMethods) expect(res[name], `res.${name}`).toBeTypeOf('function')
+        res.json({ fresh: req.fresh, stale: req.stale, query: req.query, xhr: req.xhr, locals: res.locals })
+      })
+
+      await fetch('/?a=1').expect(200, { fresh: false, stale: true, query: { a: '1' }, xhr: false, locals: {} })
+    })
+    it('keeps methods bound when they are detached from req and res', async () => {
+      const { fetch } = InitAppAndTest((req, res) => {
+        const { get } = req
+        const { status, send } = res
+        status(201)
+        send(get('x-test'))
+      })
+
+      await fetch('/', { headers: { 'x-test': 'detached' } }).expect(201, 'detached')
+    })
+    it('lets a middleware replace a method on a single response', async () => {
+      const app = new App()
+
+      app.use((req, res, next) => {
+        if (req.url === '/wrapped') {
+          const send = res.send
+          res.send = (body) => send(`wrapped: ${body}`)
+        }
+        next()
+      })
+      app.get('/wrapped', (_req, res) => res.send('body'))
+      app.get('/plain', (_req, res) => res.send('body'))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/wrapped').expect(200, 'wrapped: body')
+      await fetch('/plain').expect(200, 'body')
+    })
+    it('renders with the app the route is mounted on', async () => {
+      const app = new App()
+      const subApp = new App()
+
+      app.engine('eta', (_path, _data, _options, cb) => cb(null, 'app'))
+      subApp.engine('eta', (_path, _data, _options, cb) => cb(null, 'sub-app'))
+      app.set('views', `${process.cwd()}/tests/fixtures/views`)
+      subApp.set('views', `${process.cwd()}/tests/fixtures/views`)
+
+      subApp.get('/', (_req, res) => res.render('index.eta'))
+      app.use('/sub', subApp)
+      app.get('/', (_req, res) => res.render('index.eta'))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/').expect(200, 'app')
+      await fetch('/sub').expect(200, 'sub-app')
     })
   })
   it('returns the correct middleware if there are more than one', async () => {
