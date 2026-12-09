@@ -1,4 +1,5 @@
 node_modules/
 dist/
 *.env*
-pnpm-lock.yaml
+prisma/contract.json
+prisma/contract.d.ts

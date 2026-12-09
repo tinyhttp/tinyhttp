@@ -1,3 +1,5 @@
 node_modules/
 dist/
 *.env*
+prisma/contract.json
+prisma/contract.d.ts
