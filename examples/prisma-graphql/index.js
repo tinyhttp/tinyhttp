@@ -1,9 +1,14 @@
-import Prisma from '@prisma/client'
+import 'dotenv/config'
+import { or } from '@prisma/orm-postgres/orm-client'
+import postgres from '@prisma/orm-postgres/runtime'
+import { contractFromJson } from '@prisma/orm-postgres/static'
 import { App } from '@tinyhttp/app'
 import graphql from 'graphql'
 import { createHandler } from 'graphql-http/lib/use/http'
+import contractJson from './prisma/contract.json' with { type: 'json' }
 
-const prisma = new Prisma.PrismaClient()
+const db = postgres({ contract: contractFromJson(contractJson), url: process.env.DATABASE_URL })
+const { User, Post } = db.orm.public
 const app = new App()
 
 const schema = graphql.buildSchema(`
@@ -58,86 +63,53 @@ app.use(
 
 async function handleAddUser(params) {
   const { email, name } = params
-  const result = await prisma.user.create({
-    data: {
-      email,
-      name
-    }
+  const result = await User.create({
+    email,
+    name
   })
   return result
 }
 
 async function handleAddPost(params) {
   const { title, content, authorEmail } = params
-  const result = await prisma.post.create({
-    data: {
-      title,
-      content,
-      published: false,
-      author: { connect: { email: authorEmail } }
-    }
+  const result = await Post.create({
+    title,
+    content,
+    published: false,
+    author: (author) => author.connect({ email: authorEmail })
   })
   return result
 }
 
 async function handlePublishPostById(params) {
   const { id } = params
-  const post = await prisma.post.update({
-    where: { id: Number(id) },
-    data: { published: true }
-  })
+  const post = await Post.where({ id: Number(id) }).update({ published: true })
   return post
 }
 
 async function handleDeletePostById(params) {
   const { id } = params
-  const post = await prisma.post.delete({
-    where: {
-      id: Number(id)
-    }
-  })
+  const post = await Post.where({ id: Number(id) }).delete()
   return post
 }
 
 async function handleGetPostById(params) {
   const { id } = params
-  const post = await prisma.post.findUnique({
-    where: {
-      id: Number(id)
-    }
-  })
+  const post = await Post.where({ id: Number(id) }).first()
   return post
 }
 
 async function handleGetFeed() {
-  const posts = await prisma.post.findMany({
-    where: {
-      published: true
-    },
-    include: { author: true }
-  })
+  const posts = await Post.where({ published: true }).include('author').all()
   return posts
 }
 
 async function handleGetFilterPosts(params) {
   const { query = '' } = params
-  const posts = await prisma.post.findMany({
-    where: {
-      OR: [
-        {
-          title: {
-            contains: query
-          }
-        },
-        {
-          content: {
-            contains: query
-          }
-        }
-      ]
-    },
-    include: { author: true }
-  })
+  const pattern = `%${query}%`
+  const posts = await Post.where((post) => or(post.title.like(pattern), post.content.like(pattern)))
+    .include('author')
+    .all()
   return posts
 }
 
