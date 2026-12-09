@@ -14,6 +14,14 @@ tinyhttp new postgresql
 
 [PostgreSQL Wiki](https://wiki.postgresql.org/wiki/Detailed_installation_guides) has a good list of guides for installing postgres on different operating systems.
 
+Alternatively, you can skip the local install and create a temporary [Prisma Postgres](https://www.prisma.io/postgres) database:
+
+```sh
+npx create-db@latest
+```
+
+It prints a connection string. Skip `createdb` below and use that string as the `DB_CONNECTION` value.
+
 ### Create a database
 
 Use [createdb](https://www.postgresql.org/docs/current/app-createdb.html) to create a database
