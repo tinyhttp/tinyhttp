@@ -329,6 +329,28 @@ describe('Response extensions', () => {
 
       await makeFetch(app)('/').expect('Content-Disposition', 'attachment; filename=some_file.png')
     })
+    it.each([
+      ['an absolute', `${path.join(__dirname, '../fixtures/nested')}/../favicon.ico`],
+      ['a relative', 'tests/fixtures/nested/../favicon.ico'],
+      ['a backslash-separated', `${path.join(__dirname, '../fixtures/nested')}\\..\\favicon.ico`]
+    ])('should throw if %s path contains ".." without root', async (_, filePath) => {
+      const app = runServer((req, res) => {
+        expect(() => download(req, res)(filePath)).toThrow('path must not contain ".."')
+        res.end()
+      })
+
+      await makeFetch(app)('/').expectStatus(200).expectHeader('Content-Disposition', null)
+    })
+    it('should still reject ".." escaping root', async () => {
+      const app = runServer((req, res) => {
+        expect(() =>
+          download(req, res)('../res.test.ts', undefined, { root: path.join(__dirname, '../fixtures') })
+        ).toThrow('path must not contain ".."')
+        res.end()
+      })
+
+      await makeFetch(app)('/').expectStatus(200)
+    })
     it('should set "root" from options', async () => {
       const app = runServer((req, res) => {
         download(req, res)('favicon.ico', () => void 0, {
