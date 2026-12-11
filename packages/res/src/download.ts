@@ -12,6 +12,8 @@ export type DownloadOptions = SendFileOptions &
 
 type Callback = (err?: any) => void
 
+const UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/
+
 export const download =
   <Request extends Req = Req, Response extends Res = Res>(req: Request, res: Response) =>
   (path: string, filename?: string | Callback, options?: DownloadOptions | Callback, cb?: Callback): Response => {
@@ -42,6 +44,9 @@ export const download =
 
     // merge user-provided options
     opts = { ...opts, headers }
+
+    // resolve() collapses `..` segments, so check before sendFile only sees the resolved path
+    if (!opts.root && UP_PATH_REGEXP.test(path)) throw new TypeError('path must not contain ".."')
 
     // send file
 
