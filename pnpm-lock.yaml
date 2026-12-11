@@ -247,9 +247,6 @@ importers:
       '@tinyhttp/router':
         specifier: workspace:*
         version: link:../router
-      regexparam:
-        specifier: 'catalog:'
-        version: 3.0.0
 
   packages/cookie: {}
 

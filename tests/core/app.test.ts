@@ -1185,6 +1185,103 @@ describe('Subapps', () => {
     await fetch('/user').expect(200, {})
     await fetch('/user/1').expect(200, { id: '1' })
   })
+  describe('dots in paths', () => {
+    it('matches a dot in a route path literally', async () => {
+      const app = new App()
+
+      app.get('/report.pdf', (_req, res) => void res.send('report'))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/report.pdf').expect(200, 'report')
+      await fetch('/reportXpdf').expect(404)
+      await fetch('/report1pdf').expect(404)
+    })
+    it('matches every dot in a route path literally', async () => {
+      const app = new App()
+
+      app.get('/archive.tar.gz', (_req, res) => void res.send('archive'))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/archive.tar.gz').expect(200, 'archive')
+      await fetch('/archive.tarXgz').expect(404)
+      await fetch('/archiveXtar.gz').expect(404)
+    })
+    it('matches a dot in a mount path literally', async () => {
+      const app = new App()
+
+      app.use('/v1.0', (_req, res) => void res.send('v1.0'))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/v1.0').expect(200, 'v1.0')
+      await fetch('/v1.0/users').expect(200, 'v1.0')
+      await fetch('/v1a0/users').expect(404)
+    })
+    it('matches a dot in the mount path of a sub-app literally', async () => {
+      const app = new App()
+      const sub = new App()
+
+      sub.get('/users', (_req, res) => void res.send('users'))
+      app.use('/v1.0', sub)
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/v1.0/users').expect(200, 'users')
+      await fetch('/v1a0/users').expect(404)
+    })
+    it('matches a dot after a param literally', async () => {
+      const app = new App()
+
+      app.get('/:file.json', (req, res) => void res.send(req.params.file))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/data.json').expect(200, 'data')
+      await fetch('/dataXjson').expect(404)
+    })
+    it('matches every dot after a param literally', async () => {
+      const app = new App()
+
+      app.get('/:file.tar.gz', (req, res) => void res.send(req.params.file))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/data.tar.gz').expect(200, 'data')
+      await fetch('/data.tarXgz').expect(404)
+    })
+    it('matches a dot after an optional param literally', async () => {
+      const app = new App()
+
+      app.get('/:file?.json', (req, res) => void res.json(req.params))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/data.json').expect(200, { file: 'data' })
+      await fetch('/dataXjson').expect(404)
+    })
+    it('matches a dot before a wildcard literally', async () => {
+      const app = new App()
+
+      app.get('/static.files/*', (req, res) => void res.send(req.params.wild))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/static.files/a/b.js').expect(200, 'a/b.js')
+      await fetch('/staticXfiles/a').expect(404)
+    })
+    it('keeps dots that are already escaped in the path', async () => {
+      const app = new App()
+
+      app.get('/report\\.pdf', (_req, res) => void res.send('report'))
+
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/report.pdf').expect(200, 'report')
+      await fetch('/reportXpdf').expect(404)
+    })
+  })
   it('short-circuits HEAD requests with 204 when chain falls through', async () => {
     const app = new App()
     app.use((_req, _res, next) => next?.())

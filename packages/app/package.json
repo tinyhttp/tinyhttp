@@ -37,8 +37,7 @@
     "@tinyhttp/proxy-addr": "workspace:*",
     "@tinyhttp/req": "workspace:*",
     "@tinyhttp/res": "workspace:*",
-    "@tinyhttp/router": "workspace:*",
-    "regexparam": "catalog:"
+    "@tinyhttp/router": "workspace:*"
   },
   "scripts": {
     "build": "tsc"

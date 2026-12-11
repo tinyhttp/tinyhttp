@@ -1,8 +1,7 @@
 import { createServer } from 'node:http'
 import { getPathname } from '@tinyhttp/req'
 import type { Handler, Middleware, NextFunction, UseMethodParams } from '@tinyhttp/router'
-import { pushMiddleware, Router } from '@tinyhttp/router'
-import { parse as rg } from 'regexparam'
+import { parsePath, pushMiddleware, Router } from '@tinyhttp/router'
 import { ExtendedIncomingMessage, ExtendedServerResponse, extendMiddleware } from './extend.js'
 import type { TemplateEngineOptions } from './index.js'
 import type { ErrorHandler } from './onError.js'
@@ -243,7 +242,7 @@ export class App<Req extends Request = Request, Res extends Response = Response>
       }
       pushMiddleware(this.middleware)({
         path,
-        regex: rg(path, true),
+        regex: parsePath(path, true),
         type: 'mw',
         handler: mount(handlerFunctions[0]),
         handlers: handlerFunctions.slice(1).map(mount),
