@@ -165,6 +165,13 @@ export const sendFile =
 
     res.writeHead(status, headers)
 
+    // HEAD gets the same headers as GET but no body, so the file never needs to be opened.
+    if (req.method === 'HEAD') {
+      res.end()
+      cb?.()
+      return res
+    }
+
     const stream = createReadStream(filePath, options)
 
     if (cb) stream.on('error', (err) => cb(err)).on('end', () => cb())

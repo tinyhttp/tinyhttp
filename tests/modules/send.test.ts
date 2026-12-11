@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import fs, { createReadStream } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -7,6 +7,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { App } from '../../packages/app/src'
 import { json, send, sendFile, sendStatus, status } from '../../packages/send/src'
 import { runServer } from '../../test_helpers/runServer'
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  const createReadStream = vi.fn(actual.createReadStream)
+  return { ...actual, createReadStream, default: { ...actual, createReadStream } }
+})
 
 const __dirname = import.meta.dirname
 
@@ -430,6 +436,53 @@ describe('sendFile(path)', () => {
       .expectHeader('Content-Range', null)
       .expectHeader('Content-Length', '11')
       .expectBody(method === 'HEAD' ? '' : 'Hello World')
+  })
+  describe('HEAD request', () => {
+    it('should send the headers of a GET without opening the file', async () => {
+      const app = runServer((req, res) => sendFile(req, res)(testFilePath))
+      const fetch = makeFetch(app)
+      const get = await fetch('/').expectStatus(200).expectBody('Hello World')
+      vi.mocked(createReadStream).mockClear()
+
+      const head = await fetch('/', { method: 'HEAD' })
+        .expectStatus(200)
+        .expectHeader('Content-Length', '11')
+        .expectHeader('Content-Type', 'text/plain; charset=utf-8')
+        .expectBody('')
+
+      expect(createReadStream).not.toHaveBeenCalled()
+      expect(head.headers.get('ETag')).toBe(get.headers.get('ETag'))
+      expect(head.headers.get('Last-Modified')).toBe(get.headers.get('Last-Modified'))
+    })
+    it('should call the callback without an error', async () => {
+      const cb = vi.fn()
+      const app = runServer((req, res) => sendFile(req, res)(testFilePath, {}, cb))
+
+      await makeFetch(app)('/', { method: 'HEAD' }).expectStatus(200).expectBody('')
+
+      expect(cb).toHaveBeenCalledOnce()
+      expect(cb).toHaveBeenCalledWith()
+    })
+    it('should keep custom headers and answer 200 even when a Range is requested', async () => {
+      const app = runServer((req, res) => sendFile(req, res)(testFilePath, { headers: { 'Test-Header': 'Hello' } }))
+
+      await makeFetch(app)('/', { method: 'HEAD', headers: { Range: 'bytes=0-4' } })
+        .expectStatus(200)
+        .expectHeader('Test-Header', 'Hello')
+        .expectHeader('Content-Range', null)
+        .expectHeader('Content-Length', '11')
+        .expectBody('')
+
+      expect(createReadStream).not.toHaveBeenCalled()
+    })
+    it('should still read the file for a GET request', async () => {
+      vi.mocked(createReadStream).mockClear()
+      const app = runServer((req, res) => sendFile(req, res)(testFilePath))
+
+      await makeFetch(app)('/').expectStatus(200).expectBody('Hello World')
+
+      expect(createReadStream).toHaveBeenCalledOnce()
+    })
   })
   it('should recognize the bytes range unit case-insensitively', async () => {
     const app = runServer((req, res) => sendFile(req, res)(testFilePath))
