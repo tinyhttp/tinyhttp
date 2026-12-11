@@ -423,6 +423,20 @@ describe('Testing HTTP methods', () => {
     expect(middleware[0].fullPathRegex?.pattern.test('/sub/route')).toBe(true)
     expect(middleware[0].fullPathRegex?.pattern.test('/sub/other')).toBe(false)
   })
+  it('should store the app of each handler', () => {
+    const middleware: Middleware[] = []
+    const app = {}
+
+    pushMiddleware(middleware)({
+      path: '/sub',
+      handler: () => void 0,
+      handlers: [() => void 0],
+      type: 'mw',
+      apps: [undefined, app]
+    })
+
+    expect(middleware.map((m) => m.app)).toEqual([undefined, app])
+  })
   it('app.get with array of paths should set GET as HTTP method', () => {
     const router = new Router()
 

@@ -71,6 +71,7 @@ export interface Middleware<Req = any, Res = any> {
   regex?: RegexParams
   fullPath?: string
   fullPathRegex?: RegexParams
+  app?: unknown
 }
 
 export type MethodHandler<Req = any, Res = any> = {
@@ -174,11 +175,13 @@ export const pushMiddleware =
     handlers,
     type,
     regex: precompiledRegex,
-    fullPaths
+    fullPaths,
+    apps
   }: MethodHandler<Req, Res> & {
     method?: Method
     handlers?: RouterHandler<Req, Res>[]
     fullPaths?: string[]
+    apps?: unknown[]
   }): void => {
     const m = createMiddlewareFromRoute<Req, Res>({ path, handler, method, type, fullPath: fullPaths?.[0] })
 
@@ -206,7 +209,9 @@ export const pushMiddleware =
         keys: regex.keys.map((k) => (k === '*' ? 'wild' : k))
       }
     }
+    let appIdx = 0
     for (const mdw of [m, ...waresFromHandlers]) {
+      const app = apps?.[appIdx++]
       // Pre-compile regex at registration time for better request performance
       const mdwPath = mdw.path as string | undefined
       const mdwFullPath = mdw.fullPath as string | undefined
@@ -217,7 +222,7 @@ export const pushMiddleware =
       const fullPathRegex = normalizeKeys(
         isMw && typeof mdwFullPath === 'string' ? parsePath(mdwFullPath, true) : undefined
       )
-      mw.push({ ...mdw, type, path: mdwPath, fullPath: mdwFullPath, regex, fullPathRegex })
+      mw.push({ ...mdw, type, path: mdwPath, fullPath: mdwFullPath, regex, fullPathRegex, app })
     }
   }
 

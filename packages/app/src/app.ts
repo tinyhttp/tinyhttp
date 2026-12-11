@@ -91,8 +91,6 @@ export class App<Req extends Request = Request, Res extends Response = Response>
   applyExtensions?: Handler
   attach: (req: Req, res: Res, next?: NextFunction) => void
   cache: Record<string, unknown>
-  // Mounted apps by the handler they are mounted with
-  #mounted = new Map<Handler, App>()
 
   constructor(options: AppConstructor<Req, Res> = {}) {
     super()
@@ -219,7 +217,6 @@ export class App<Req extends Request = Request, Res extends Response = Response>
 
     for (const fn of fns) {
       if (fn instanceof App) {
-        this.#mounted.set(fn.attach, fn)
         for (const path of pathArray) {
           fn.mountpath = mountpath
           this.apps[path] = fn
@@ -236,7 +233,8 @@ export class App<Req extends Request = Request, Res extends Response = Response>
         regex: parsePath(path, true),
         type: 'mw',
         handler: handlers[0],
-        handlers: handlers.slice(1)
+        handlers: handlers.slice(1),
+        apps: fns.map((fn) => (fn instanceof App ? fn : undefined))
       })
     }
 
@@ -263,7 +261,7 @@ export class App<Req extends Request = Request, Res extends Response = Response>
       }
 
       // Skip a mounted app when none of its middleware matches the rest of the url
-      const app = this.#mounted.get(m.handler)
+      const app = m.app as App | undefined
       if (app?.middleware.length) {
         const rest = m.path === '/' ? url : lead(url.replace(m.regex.pattern, ''))
         if (!app.middleware.some((mw) => mw.regex?.pattern.test(rest))) continue
