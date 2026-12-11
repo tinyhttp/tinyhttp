@@ -17,7 +17,7 @@ tinyhttp new postgresql
 Alternatively, you can skip the local install and create a temporary [Prisma Postgres](https://www.prisma.io/postgres) database:
 
 ```sh
-npx create-db@latest
+pnpm dlx create-db@latest
 ```
 
 It prints a connection string. Skip `createdb` below and use that string as the `DB_CONNECTION` value.
