@@ -199,6 +199,50 @@ describe('new Accepts(req)', () => {
     })
   })
 
+  describe('quoted parameter values', () => {
+    it('keeps a comma inside a quoted parameter value within one media type', () => {
+      const req = createRequest('text/html;foo="a,b", application/json')
+      const accept = new Accepts(req)
+      expect(accept.types(['application/json'])).toStrictEqual('application/json')
+      expect(accept.types(['text/html;foo="a,b"'])).toStrictEqual('text/html;foo="a,b"')
+    })
+    it('keeps a semicolon inside a quoted parameter value within one parameter', () => {
+      const req = createRequest('text/html;foo="a;q=0", application/json;q=0.5')
+      const accept = new Accepts(req)
+      expect(accept.types(['text/html;foo="a;q=0"'])).toStrictEqual('text/html;foo="a;q=0"')
+      expect(accept.types(['application/json'])).toStrictEqual('application/json')
+    })
+    it('treats everything after an unclosed quote as part of one media type', () => {
+      const req = createRequest('text/html;foo="a, application/json')
+      const accept = new Accepts(req)
+      expect(accept.types(['application/json'])).toStrictEqual(false)
+    })
+  })
+
+  describe('unbalanced quotes', () => {
+    const time = (header: string) => {
+      const accept = new Accepts(createRequest(header))
+      const start = performance.now()
+      accept.types(['text/html'])
+      return performance.now() - start
+    }
+
+    it('parses a long header of unbalanced quotes in linear time', () => {
+      const small = '","'.repeat(2000)
+      const large = '","'.repeat(40000)
+      time(small)
+      const smallTime = Math.max(time(small), 1)
+      const largeTime = time(large)
+      // 20x the input; quadratic parsing would take about 400x as long
+      expect(largeTime).toBeLessThan(smallTime * 100 + 200)
+    })
+    it('parses a long run of unbalanced quotes inside parameters', () => {
+      const start = performance.now()
+      new Accepts(createRequest(`text/html;a=${'";'.repeat(100000)}`)).types(['text/html'])
+      expect(performance.now() - start).toBeLessThan(1000)
+    })
+  })
+
   describe('getter aliases', () => {
     it('all getter aliases for "languages" should map to accepts.languages', () => {
       const req = createRequest('application/json, text/plain')

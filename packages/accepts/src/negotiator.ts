@@ -356,43 +356,43 @@ function preferredMediaTypes(accept: string | undefined, provided?: string[]): s
     .map((priority) => provided[priorities.indexOf(priority)])
 }
 
-function quoteCount(str: string): number {
-  return (str.match(/"/g) || []).length
-}
-
 function splitKeyValuePair(str: string): [string, string] {
   const i = str.indexOf('=')
   return i === -1 ? [str, ''] : [str.slice(0, i), str.slice(i + 1)]
 }
 
-function splitMediaTypes(accept: string): string[] {
-  const accepts = accept.split(',')
-  let j = 0
+function splitQuoted(str: string, delimiter: string): string[] {
+  let quote = str.indexOf('"')
+  if (quote === -1) return str.split(delimiter)
 
-  for (let i = 1; i < accepts.length; i++) {
-    if (quoteCount(accepts[j]) % 2 === 0) {
-      accepts[++j] = accepts[i]
+  const parts: string[] = []
+  let start = 0
+  let end = str.indexOf(delimiter)
+
+  while (end !== -1) {
+    if (quote !== -1 && quote < end) {
+      const close = str.indexOf('"', quote + 1)
+      if (close === -1) break
+
+      quote = str.indexOf('"', close + 1)
+      if (end < close) end = str.indexOf(delimiter, close + 1)
     } else {
-      accepts[j] += `,${accepts[i]}`
+      parts.push(str.slice(start, end))
+      start = end + 1
+      end = str.indexOf(delimiter, start)
     }
   }
 
-  return accepts.slice(0, j + 1)
+  parts.push(str.slice(start))
+  return parts
+}
+
+function splitMediaTypes(accept: string): string[] {
+  return splitQuoted(accept, ',')
 }
 
 function splitParameters(str: string): string[] {
-  const parameters = str.split(';')
-  let j = 0
-
-  for (let i = 1; i < parameters.length; i++) {
-    if (quoteCount(parameters[j]) % 2 === 0) {
-      parameters[++j] = parameters[i]
-    } else {
-      parameters[j] += `;${parameters[i]}`
-    }
-  }
-
-  return parameters.slice(0, j + 1).map((p) => p.trim())
+  return splitQuoted(str, ';').map((p) => p.trim())
 }
 
 // ============================================================================
