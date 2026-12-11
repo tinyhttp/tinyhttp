@@ -1,5 +1,18 @@
 # @tinyhttp/app
 
+## 3.0.19
+
+### Patch Changes
+
+- 711efe2: Match `.` in route and mount paths literally. Previously `/report.pdf` also matched `/reportXpdf` and a mount on `/v1.0` also matched `/v1a0`. Dots after a param (`/:file.tar.gz`) are escaped too. Added `parsePath` to `@tinyhttp/router`.
+- Updated dependencies [3ceae5a]
+- Updated dependencies [5e72132]
+- Updated dependencies [711efe2]
+  - @tinyhttp/accepts@2.3.3
+  - @tinyhttp/res@2.3.3
+  - @tinyhttp/router@2.2.6
+  - @tinyhttp/req@2.2.13
+
 ## 3.0.18
 
 ### Patch Changes

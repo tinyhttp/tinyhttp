@@ -1,5 +1,11 @@
 # @tinyhttp/accepts
 
+## 2.3.3
+
+### Patch Changes
+
+- 3ceae5a: Split `Accept` headers on `,` and `;` in a single pass instead of re-counting quotes in the accumulated text, so a header with unbalanced quotes is parsed in linear time rather than quadratic time.
+
 ## 2.3.2
 
 ### Patch Changes
