@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { makeFetch } from 'supertest-fetch'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Request, Response } from '../../packages/app/src/index.js'
 import {
   append,
@@ -305,6 +305,20 @@ describe('Response extensions', () => {
       })
 
       await makeFetch(app)('/').expect('Content-Disposition', 'attachment; filename=favicon.icon')
+    })
+    it('should respond to a HEAD request with the headers and call the callback', async () => {
+      const cb = vi.fn()
+      const app = runServer((req, res) => {
+        download(req, res)(path.join(__dirname, '../fixtures', 'favicon.ico'), cb)
+      })
+
+      await makeFetch(app)('/', { method: 'HEAD' })
+        .expectStatus(200)
+        .expectHeader('Content-Disposition', 'attachment; filename=favicon.ico')
+        .expectBody('')
+
+      expect(cb).toHaveBeenCalledOnce()
+      expect(cb).toHaveBeenCalledWith()
     })
     it('should pass the error to a callback', async () => {
       const app = runServer((req, res) => {

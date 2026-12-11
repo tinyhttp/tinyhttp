@@ -10,6 +10,7 @@ const relative = (relativePath: string) => {
 const isolated = [
   'tests/core/request.test.ts',
   'tests/modules/dotenv.test.ts',
+  'tests/modules/send.test.ts',
   'tests/wares/rate-limit/memory-store.test.ts'
 ]
 
