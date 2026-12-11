@@ -6,7 +6,7 @@ export interface Store {
 }
 
 export class MemoryStore implements Store {
-  hits = {}
+  hits: Record<string, number> = Object.create(null)
   resetTime: Date
 
   constructor(private windowMs: number) {
@@ -28,7 +28,7 @@ export class MemoryStore implements Store {
   }
 
   resetAll = (): void => {
-    this.hits = {}
+    this.hits = Object.create(null)
     this.resetTime = this.calculateNextResetTime(this.windowMs)
   }
 

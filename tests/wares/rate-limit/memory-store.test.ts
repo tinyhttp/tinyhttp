@@ -66,6 +66,15 @@ describe('MemoryStore store', () => {
     await store.decrement('randomKey')
     assertCurrentAfterIncrement(await testHelper(store.incr, key), 2)
   })
+
+  it.each(['__proto__', 'constructor', 'toString'])('counts the %s key like any other key', async (name) => {
+    const store = new MemoryStore(-1)
+
+    assertCurrentAfterIncrement(await testHelper(store.incr, name), 1)
+    assertCurrentAfterIncrement(await testHelper(store.incr, name), 2)
+    store.resetAll()
+    assertCurrentAfterIncrement(await testHelper(store.incr, name), 1)
+  })
 })
 
 function assertCurrentAfterIncrement(result: { current: number }, expectedValue: number) {
