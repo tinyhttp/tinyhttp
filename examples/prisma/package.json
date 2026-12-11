@@ -3,13 +3,12 @@
   "name": "tinyhttp-prisma",
   "type": "module",
   "scripts": {
-    "start": "node index.js",
+    "start": "node --env-file=.env index.js",
     "postinstall": "prisma contract emit"
   },
   "dependencies": {
     "@prisma/orm-postgres": "8.0.0-rc.28",
     "@tinyhttp/app": "workspace:*",
-    "dotenv": "^18.0.10",
     "milliparsec": "^5.0.2",
     "pg": "^8.23.1"
   },

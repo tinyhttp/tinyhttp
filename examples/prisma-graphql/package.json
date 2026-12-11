@@ -3,13 +3,12 @@
   "name": "tinyhttp-prisma-graphql",
   "type": "module",
   "scripts": {
-    "start": "node index.js",
+    "start": "node --env-file=.env index.js",
     "postinstall": "prisma contract emit"
   },
   "dependencies": {
     "@prisma/orm-postgres": "8.0.0-rc.28",
     "@tinyhttp/app": "workspace:*",
-    "dotenv": "^18.0.10",
     "graphql": "^16.10.0",
     "graphql-http": "^1.22.4",
     "pg": "^8.23.1"

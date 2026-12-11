@@ -1,4 +1,3 @@
-import 'dotenv/config'
 import { or } from '@prisma/orm-postgres/orm-client'
 import postgres from '@prisma/orm-postgres/runtime'
 import { contractFromJson } from '@prisma/orm-postgres/static'
