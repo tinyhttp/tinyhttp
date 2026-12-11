@@ -410,6 +410,19 @@ describe('Testing HTTP methods', () => {
       type: 'route'
     })
   })
+  it('should compile the full path of a middleware', () => {
+    const middleware: Middleware[] = []
+
+    pushMiddleware(middleware)({
+      path: '/sub',
+      handler: () => void 0,
+      type: 'mw',
+      fullPaths: ['/sub/route']
+    })
+
+    expect(middleware[0].fullPathRegex?.pattern.test('/sub/route')).toBe(true)
+    expect(middleware[0].fullPathRegex?.pattern.test('/sub/other')).toBe(false)
+  })
   it('app.get with array of paths should set GET as HTTP method', () => {
     const router = new Router()
 
