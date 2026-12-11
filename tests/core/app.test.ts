@@ -1420,6 +1420,93 @@ describe('Subapps', () => {
     // Request should pass through sub-app and reach parent's next middleware
     await fetch('/sub/test').expect(200, 'parent fallback')
   })
+  it.each([
+    ['a path', '/sub', '/sub/x'],
+    ['root', '/', '/x'],
+    ['a path with params', '/:id', '/1/x'],
+    ['an array of paths', ['/a', '/b'], '/b/x']
+  ])('should run a sub-app mounted on %s once when it calls parent next', async (_name, path, url) => {
+    const app = new App()
+    const subApp = new App()
+    const calls: string[] = []
+
+    subApp.use((_req, _res, next) => {
+      calls.push('first')
+      next()
+    })
+    subApp.use(async (_req, _res, next) => {
+      calls.push('second')
+      next()
+    })
+    subApp.get('/x', (_req, _res, next) => {
+      calls.push('route')
+      next()
+    })
+
+    app.use(path, subApp)
+    app.get(url, (_req, res) => void res.send('parent'))
+
+    const fetch = makeFetch(app.listen())
+
+    await fetch(url).expect(200, 'parent')
+    expect(calls).toEqual(['first', 'second', 'route'])
+  })
+  it('should run nested sub-apps once when they call parent next', async () => {
+    const app = new App()
+    const subApp = new App()
+    const nestedApp = new App()
+    const calls: string[] = []
+
+    nestedApp.use((_req, _res, next) => {
+      calls.push('nested first')
+      next()
+    })
+    nestedApp.use((_req, _res, next) => {
+      calls.push('nested second')
+      next()
+    })
+    subApp.use((_req, _res, next) => {
+      calls.push('sub')
+      next()
+    })
+    subApp.use('/nested', nestedApp)
+
+    app.use('/sub', subApp)
+    app.get('/sub/nested/x', (_req, res) => void res.send('parent'))
+
+    const fetch = makeFetch(app.listen())
+
+    await fetch('/sub/nested/x').expect(200, 'parent')
+    expect(calls).toEqual(['sub', 'nested first', 'nested second'])
+  })
+  it('should match routes added to a sub-app after it was mounted', async () => {
+    const app = new App()
+    const subApp = new App()
+
+    subApp.get('/early', (_req, res) => void res.send('early'))
+    app.use('/sub', subApp)
+    subApp.get('/late', (_req, res) => void res.send('late'))
+
+    const fetch = makeFetch(app.listen())
+
+    await fetch('/sub/early').expect(200, 'early')
+    await fetch('/sub/late').expect(200, 'late')
+    await fetch('/sub/other').expect(404)
+  })
+  it('should skip a sub-app when none of its middleware matches the url', async () => {
+    const app = new App({ settings: { xPoweredBy: false } })
+    const subApp = new App()
+
+    subApp.get('/x', (_req, res) => void res.send('sub-app'))
+
+    app.use(subApp)
+
+    const fetch = makeFetch(app.listen())
+
+    await fetch('/x').expect(200, 'sub-app').expectHeader('X-Powered-By', 'tinyhttp')
+    await fetch('/y').expect(404).expectHeader('X-Powered-By', null)
+    await fetch('/y', { method: 'HEAD' }).expect(404)
+  })
   it('should handle HEAD request reaching fallback handler', async () => {
     const app = new App()
 

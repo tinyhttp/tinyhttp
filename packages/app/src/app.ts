@@ -91,6 +91,8 @@ export class App<Req extends Request = Request, Res extends Response = Response>
   applyExtensions?: Handler
   attach: (req: Req, res: Res, next?: NextFunction) => void
   cache: Record<string, unknown>
+  // Mounted apps by the handler they are mounted with
+  #mounted = new Map<Handler, App>()
 
   constructor(options: AppConstructor<Req, Res> = {}) {
     super()
@@ -217,6 +219,7 @@ export class App<Req extends Request = Request, Res extends Response = Response>
 
     for (const fn of fns) {
       if (fn instanceof App) {
+        this.#mounted.set(fn.attach, fn)
         for (const path of pathArray) {
           fn.mountpath = mountpath
           this.apps[path] = fn
@@ -225,28 +228,15 @@ export class App<Req extends Request = Request, Res extends Response = Response>
         }
       }
     }
+    const handlers = fns.map((fn) => mount(fn as App | Handler))
+
     for (const path of pathArray) {
-      const handlerPaths: string[] = []
-      const handlerFunctions: App[] = []
-      const handlerPathBase = path === '/' ? '' : lead(path)
-      for (const fn of fns) {
-        if (fn instanceof App && fn.middleware?.length) {
-          for (const mw of fn.middleware) {
-            handlerPaths.push(handlerPathBase + lead(mw.path as string))
-            handlerFunctions.push(fn)
-          }
-        } else {
-          handlerPaths.push('')
-          handlerFunctions.push(fn as App)
-        }
-      }
       pushMiddleware(this.middleware)({
         path,
         regex: parsePath(path, true),
         type: 'mw',
-        handler: mount(handlerFunctions[0]),
-        handlers: handlerFunctions.slice(1).map(mount),
-        fullPaths: handlerPaths
+        handler: handlers[0],
+        handlers: handlers.slice(1)
       })
     }
 
@@ -272,8 +262,11 @@ export class App<Req extends Request = Request, Res extends Response = Response>
         continue
       }
 
-      if (m.type === 'mw' && m.fullPathRegex && !m.fullPathRegex.pattern.test(url)) {
-        continue
+      // Skip a mounted app when none of its middleware matches the rest of the url
+      const app = this.#mounted.get(m.handler)
+      if (app?.middleware.length) {
+        const rest = m.path === '/' ? url : lead(url.replace(m.regex.pattern, ''))
+        if (!app.middleware.some((mw) => mw.regex?.pattern.test(rest))) continue
       }
 
       // Filter by method (must match or have no method, HEAD also matches GET)
