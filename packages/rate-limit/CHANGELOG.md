@@ -1,5 +1,12 @@
 # @tinyhttp/rate-limit
 
+## 2.1.17
+
+### Patch Changes
+
+- Updated dependencies [bd9b912]
+  - @tinyhttp/send@2.2.13
+
 ## 2.1.16
 
 ### Patch Changes

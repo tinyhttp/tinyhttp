@@ -1,5 +1,15 @@
 # @tinyhttp/app
 
+## 3.0.20
+
+### Patch Changes
+
+- bbf56cf: Run a sub-app once per request. Previously a request that fell through a sub-app ran it once for every middleware it had, and routes added to a sub-app after it was mounted returned 404.
+- Updated dependencies [bbf56cf]
+- Updated dependencies [bd9b912]
+  - @tinyhttp/router@2.2.7
+  - @tinyhttp/res@2.3.4
+
 ## 3.0.19
 
 ### Patch Changes
