@@ -321,13 +321,21 @@ describe('Response extensions', () => {
       expect(cb).toHaveBeenCalledWith()
     })
     it('should pass the error to a callback', async () => {
+      const cb = vi.fn()
       const app = runServer((req, res) => {
-        download(req, res)(path.join(__dirname, '../fixtures'), 'some_file.png', (err) => {
-          expect((err as Error).message).toContain('EISDIR')
-        }).end()
+        download(req, res)(path.join(__dirname, '../fixtures'), 'some_file.png', cb).end()
       })
 
-      await makeFetch(app)('/').expect('Content-Disposition', 'attachment; filename=some_file.png')
+      await makeFetch(app)('/').expectStatus(200).expectHeader('Content-Disposition', null)
+      expect(cb).toHaveBeenCalledWith(expect.objectContaining({ code: 'EISDIR' }))
+    })
+    it('should throw for a directory without a callback', async () => {
+      const app = runServer((req, res) => {
+        expect(() => download(req, res)(path.join(__dirname, '../fixtures'))).toThrow('EISDIR')
+        res.end()
+      })
+
+      await makeFetch(app)('/').expectStatus(200).expectHeader('Content-Disposition', null)
     })
     it.each([
       ['an absolute', `${path.join(__dirname, '../fixtures/nested')}/../favicon.ico`],

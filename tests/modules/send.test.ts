@@ -1,6 +1,7 @@
 import fs, { createReadStream } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import { gzipSync } from 'node:zlib'
 import { makeFetch } from 'supertest-fetch'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -482,6 +483,77 @@ describe('sendFile(path)', () => {
       await makeFetch(app)('/').expectStatus(200).expectBody('Hello World')
 
       expect(createReadStream).toHaveBeenCalledOnce()
+    })
+  })
+  describe('read errors', () => {
+    const dirPath = path.join(__dirname, '../fixtures/folder')
+    const failingStream = () =>
+      new Readable({
+        read() {
+          this.destroy(new Error('read failed'))
+        }
+      }) as fs.ReadStream
+
+    it('should throw EISDIR for a directory before sending headers or opening it', async () => {
+      vi.mocked(createReadStream).mockClear()
+      const app = runServer((req, res) => {
+        let err: NodeJS.ErrnoException | undefined
+        try {
+          sendFile(req, res)(dirPath)
+        } catch (e) {
+          err = e as NodeJS.ErrnoException
+        }
+        expect(err?.code).toBe('EISDIR')
+        expect(res.headersSent).toBe(false)
+        res.writeHead(500).end()
+      })
+
+      await makeFetch(app)('/').expectStatus(500)
+      expect(createReadStream).not.toHaveBeenCalled()
+    })
+    it('should pass EISDIR to the callback before sending headers', async () => {
+      const cb = vi.fn()
+      const app = runServer((req, res) => {
+        sendFile(req, res)(dirPath, {}, cb)
+        expect(res.headersSent).toBe(false)
+        res.end('handled')
+      })
+
+      await makeFetch(app)('/').expectStatus(200).expectBody('handled')
+      expect(cb).toHaveBeenCalledWith(expect.objectContaining({ code: 'EISDIR' }))
+    })
+    it('should answer 500 through the app error handler and keep serving', async () => {
+      const app = new App()
+      app.get('/dir', (_req, res) => res.sendFile(dirPath))
+      app.get('/file', (_req, res) => res.sendFile(testFilePath))
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/dir')
+        .expectStatus(500)
+        .expectBody(/EISDIR/)
+      await fetch('/file').expectStatus(200).expectBody('Hello World')
+    })
+    it.skipIf(process.platform === 'win32')('should reject a file that is not a regular file', async () => {
+      const app = runServer((req, res) => {
+        expect(() => sendFile(req, res)('/dev/null')).toThrow('not a regular file')
+        res.end()
+      })
+
+      await makeFetch(app)('/').expectStatus(200)
+    })
+    it('should abort the response and call the callback when reading fails after the headers', async () => {
+      vi.mocked(createReadStream).mockImplementationOnce(failingStream)
+      const cb = vi.fn()
+      const app = runServer((req, res) => sendFile(req, res)(testFilePath, {}, cb))
+
+      await expect(makeFetch(app)('/').expectBody('Hello World')).rejects.toThrow()
+      expect(cb).toHaveBeenCalledWith(expect.objectContaining({ message: 'read failed' }))
+    })
+    it('should abort the response without crashing when reading fails and there is no callback', async () => {
+      vi.mocked(createReadStream).mockImplementationOnce(failingStream)
+      const app = runServer((req, res) => sendFile(req, res)(testFilePath))
+
+      await expect(makeFetch(app)('/').expectBody('Hello World')).rejects.toThrow()
     })
   })
   it('should recognize the bytes range unit case-insensitively', async () => {
