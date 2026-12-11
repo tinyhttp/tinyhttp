@@ -1,11 +1,4 @@
-generator client {
-    provider = "prisma-client-js"
-}
-
-datasource db {
-    provider = "sqlite"
-    url      = "file:./dev.db"
-}
+// use prisma-8
 
 model User {
     email String  @unique

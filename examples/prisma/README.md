@@ -2,10 +2,28 @@
 
 A simple REST API using tinyhttp and [Prisma](https://www.prisma.io/)
 
+This example uses Prisma ORM 8, which is currently a release candidate, so the Prisma packages are pinned to exact versions.
+
 ## Setup
 
 ```sh
 tinyhttp new prisma
+```
+
+### Create a database
+
+The example needs a PostgreSQL database. Create a `.env` file and add `DATABASE_URL=<POSTGRESQL_URL>` to it.
+
+If you don't have PostgreSQL installed, this command creates a temporary [Prisma Postgres](https://www.prisma.io/postgres) database and writes its `DATABASE_URL` to `.env`:
+
+```sh
+pnpm dlx create-db@latest --env .env
+```
+
+Then create the tables described in `prisma/contract.prisma`:
+
+```sh
+pnpm prisma db init
 ```
 
 ## Run
