@@ -17,7 +17,7 @@ The example needs a PostgreSQL database. Create a `.env` file and add `DATABASE_
 If you don't have PostgreSQL installed, this command creates a temporary [Prisma Postgres](https://www.prisma.io/postgres) database and writes its `DATABASE_URL` to `.env`:
 
 ```sh
-npx create-db@latest --env .env
+pnpm dlx create-db@latest --env .env
 ```
 
 Then create the tables described in `prisma/contract.prisma`:
