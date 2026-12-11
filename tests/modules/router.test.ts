@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Response } from '../../packages/app/src'
-import { type Middleware, pushMiddleware, Router } from '../../packages/router/src'
+import { type Middleware, parsePath, pushMiddleware, Router } from '../../packages/router/src'
 
 describe('Testing Router', () => {
   describe('Basic', () => {
@@ -467,5 +467,24 @@ describe('Testing HTTP methods', () => {
       regex: precompiledRegex
     })
     expect(middleware[0].regex?.keys).toEqual(['wild'])
+  })
+})
+
+describe('parsePath', () => {
+  it('escapes dots in static segments', () => {
+    expect(parsePath('/report.pdf').pattern.source).toBe('^\\/report\\.pdf\\/?$')
+    expect(parsePath('/v1.0', true).pattern.source).toBe('^\\/v1\\.0(?=$|\\/)')
+  })
+  it('escapes every dot in a param suffix and keeps the key', () => {
+    const { keys, pattern } = parsePath('/:file.tar.gz')
+
+    expect(keys).toEqual(['file'])
+    expect(pattern.exec('/data.tar.gz')?.[1]).toBe('data')
+    expect(pattern.test('/data.tarXgz')).toBe(false)
+  })
+  it('does not change params, optional params and wildcards', () => {
+    expect(parsePath('/user/:id?').pattern.source).toBe('^\\/user(?:\\/([^/]+?))?\\/?$')
+    expect(parsePath('/files/*').pattern.source).toBe('^\\/files\\/(.*)\\/?$')
+    expect(parsePath('/*.js').pattern.source).toBe('^\\/(.*)\\/?$')
   })
 })

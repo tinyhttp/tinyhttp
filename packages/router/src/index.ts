@@ -122,6 +122,31 @@ export interface RouterInterface<App extends RouterInterface<App, Req, Res>, Req
 
 /** HELPER METHODS */
 
+/**
+ * Compile a path with `regexparam`, matching `.` literally instead of as "any character".
+ * regexparam only escapes the first `.` of a param suffix (`/:file.json`) and none in static segments.
+ * @param path Route or mount path
+ * @param loose Allow open-ended matching, used for middleware
+ */
+export const parsePath = (path: string, loose?: boolean) => {
+  if (!path.includes('.')) return rg(path, loose)
+
+  const escaped = path
+    .split('/')
+    .map((segment) => {
+      const c = segment[0]
+      // wildcards ignore anything after `*`
+      if (c === '*') return segment
+      // keep the first `.` of a param segment unescaped, regexparam uses it to find the suffix
+      const start = c === ':' ? segment.indexOf('.') + 1 : 0
+      if (c === ':' && start === 0) return segment
+      return segment.slice(0, start) + segment.slice(start).replace(/\\?\./g, '\\.')
+    })
+    .join('/')
+
+  return rg(escaped, loose)
+}
+
 const createMiddlewareFromRoute = <Req = any, Res = any>({
   path,
   handler,
@@ -186,8 +211,12 @@ export const pushMiddleware =
       const mdwPath = mdw.path as string | undefined
       const mdwFullPath = mdw.fullPath as string | undefined
       /* c8 ignore next -- precompiledRegex branch is tested but V8 coverage doesn't track ?? operator correctly */
-      const regex = normalizeKeys(precompiledRegex ?? (typeof mdwPath === 'string' ? rg(mdwPath, isMw) : undefined))
-      const fullPathRegex = normalizeKeys(isMw && typeof mdwFullPath === 'string' ? rg(mdwFullPath, true) : undefined)
+      const regex = normalizeKeys(
+        precompiledRegex ?? (typeof mdwPath === 'string' ? parsePath(mdwPath, isMw) : undefined)
+      )
+      const fullPathRegex = normalizeKeys(
+        isMw && typeof mdwFullPath === 'string' ? parsePath(mdwFullPath, true) : undefined
+      )
       mw.push({ ...mdw, type, path: mdwPath, fullPath: mdwFullPath, regex, fullPathRegex })
     }
   }
