@@ -1,5 +1,11 @@
 # @tinyhttp/rate-limit
 
+## 2.1.18
+
+### Patch Changes
+
+- a06f819: Count keys such as `__proto__` and `constructor` in `MemoryStore`. Previously a `__proto__` key was never limited, and `constructor` or `toString` let one extra request through per window.
+
 ## 2.1.17
 
 ### Patch Changes
