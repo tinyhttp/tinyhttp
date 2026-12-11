@@ -1,5 +1,12 @@
 # @tinyhttp/req
 
+## 2.2.13
+
+### Patch Changes
+
+- Updated dependencies [3ceae5a]
+  - @tinyhttp/accepts@2.3.3
+
 ## 2.2.12
 
 ### Patch Changes

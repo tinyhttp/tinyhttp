@@ -1,5 +1,11 @@
 # @tinyhttp/send
 
+## 2.2.12
+
+### Patch Changes
+
+- ed3d276: Don't open or read the file when `sendFile()` and `res.download()` respond to a `HEAD` request. The headers are the same as for `GET` and the response ends right after them.
+
 ## 2.2.11
 
 ### Patch Changes

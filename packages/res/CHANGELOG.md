@@ -1,5 +1,14 @@
 # @tinyhttp/res
 
+## 2.3.3
+
+### Patch Changes
+
+- 5e72132: Reject `..` segments in `res.download()` paths when `root` is not set. The path was resolved before `sendFile` checked it, so `..` was collapsed and the check from GHSA-6j45-w2wp-gg6g never saw it.
+- Updated dependencies [ed3d276]
+  - @tinyhttp/send@2.2.12
+  - @tinyhttp/req@2.2.13
+
 ## 2.3.2
 
 ### Patch Changes
