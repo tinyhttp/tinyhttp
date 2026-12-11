@@ -50,7 +50,7 @@ export const download =
 
     // send file
 
-    return sendFile(req, res)(opts.root ? path : resolve(path), opts, done || (() => undefined))
+    return sendFile(req, res)(opts.root ? path : resolve(path), opts, done)
   }
 
 export const attachment =

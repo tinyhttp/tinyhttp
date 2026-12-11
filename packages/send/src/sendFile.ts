@@ -37,7 +37,7 @@ export type Caching = Partial<{
 
 type Req = Pick<I, 'headers'> & Partial<Pick<I, 'method'>>
 
-type Res = Pick<S, 'setHeader' | 'statusCode' | 'writeHead' | 'getHeader'> & NodeJS.WritableStream
+type Res = Pick<S, 'setHeader' | 'statusCode' | 'writeHead' | 'getHeader' | 'destroy'> & NodeJS.WritableStream
 
 const SUFFIX_RANGE_REGEXP = /([=,])\s*-\s*(\d+)\s*(?=,|$)/g
 
@@ -88,6 +88,16 @@ export const sendFile =
       : path
 
     const stats = statSync(filePath)
+
+    // only stream regular files: reading a directory fails after the headers are sent, and devices or FIFOs can block
+    if (!stats.isFile()) {
+      const err: NodeJS.ErrnoException = stats.isDirectory()
+        ? Object.assign(new Error('EISDIR: illegal operation on a directory'), { code: 'EISDIR' })
+        : Object.assign(new Error('EINVAL: not a regular file'), { code: 'EINVAL' })
+      if (!cb) throw err
+      cb(err)
+      return res
+    }
 
     const lastModified = stats.mtime.toUTCString()
     headers['Last-Modified'] = lastModified
@@ -174,7 +184,13 @@ export const sendFile =
 
     const stream = createReadStream(filePath, options)
 
-    if (cb) stream.on('error', (err) => cb(err)).on('end', () => cb())
+    // the headers are already sent, so a read error can only abort the response
+    stream.on('error', (err) => {
+      res.destroy()
+      cb?.(err)
+    })
+
+    if (cb) stream.on('end', () => cb())
 
     stream.pipe(res)
 
