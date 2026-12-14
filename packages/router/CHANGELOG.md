@@ -1,5 +1,11 @@
 # @tinyhttp/router
 
+## 2.2.8
+
+### Patch Changes
+
+- f6c08cb: Register every path when `all()` or `msearch()` gets an array of paths. Previously the array was ignored and the handlers were mounted on `/` only, so a guard registered with `app.all(['/admin', '/billing'], auth)` never ran for those paths.
+
 ## 2.2.7
 
 ### Patch Changes
