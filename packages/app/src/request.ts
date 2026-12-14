@@ -1,12 +1,12 @@
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http'
 import type { Socket } from 'node:net'
-import { isIP } from 'node:net'
 import type { ParsedUrlQuery } from 'node:querystring'
 import type { TLSSocket } from 'node:tls'
 import { all, compile, proxyaddr as proxyAddr, type Trust } from '@tinyhttp/proxy-addr'
 import type { RangeParserOptions, RangeParserRanges, URLParams } from '@tinyhttp/req'
 import type { Middleware } from '@tinyhttp/router'
 import type { App } from './app.js'
+import { normalizeAddress, subdomainsFromHost } from './network.js'
 
 export { getURLParams } from '@tinyhttp/req'
 
@@ -92,18 +92,12 @@ export const getHost = (req: Request, trust: Trust): Host | undefined => {
 }
 
 export const getIP = (req: Pick<Request, 'headers' | 'socket'>, trust: Trust): string | undefined =>
-  proxyAddr(req, trust).replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '') // strip the IPv4-mapped prefix
+  normalizeAddress(proxyAddr(req, trust))
 
 export const getIPs = (req: Pick<Request, 'headers' | 'socket'>, trust: Trust): string[] | undefined => all(req, trust)
 
-export const getSubdomains = (req: Request, trust: Trust, subdomainOffset = 2): string[] => {
-  const host = getHost(req, trust)
-  if (!host?.hostname) return []
-
-  const subdomains = isIP(host.hostname) ? [host.hostname] : host.hostname.split('.').reverse()
-
-  return subdomains.slice(subdomainOffset)
-}
+export const getSubdomains = (req: Request, trust: Trust, subdomainOffset = 2): string[] =>
+  subdomainsFromHost(getHost(req, trust)?.hostname, subdomainOffset)
 
 export type Connection = IncomingMessage['socket'] & {
   encrypted: boolean

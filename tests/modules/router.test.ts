@@ -4,6 +4,15 @@ import { type Middleware, parsePath, pushMiddleware, Router } from '../../packag
 
 describe('Testing Router', () => {
   describe('Basic', () => {
+    it('keeps detached route methods bound and does not mutate shared handler arrays', () => {
+      const router = new Router()
+      const { get } = router
+      const handlers = [() => {}]
+      const first = () => {}
+      pushMiddleware(router.middleware)({ type: 'route', path: '/first', handler: first, handlers })
+      expect(get('/second', handlers)).toBe(router)
+      expect(router.middleware.map((m) => m.handler)).toEqual([first, handlers[0], handlers[0]])
+    })
     it('new router has empty ware array', () => {
       const app = new Router()
 

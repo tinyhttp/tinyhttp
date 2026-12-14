@@ -1,4 +1,4 @@
-import type { IncomingMessage as I, ServerResponse as S } from 'node:http'
+import { type IncomingMessage as I, ServerResponse as S } from 'node:http'
 import { createETag, setCharset } from './utils.js'
 
 type Req = Pick<I, 'method'> & { fresh?: boolean }
@@ -17,7 +17,11 @@ export const sendBody =
     const encoding = 'utf8'
 
     // populate ETag
-    if (body && !res.getHeader('etag')) res.setHeader('etag', createETag(body, encoding))
+    if (body && !res.getHeader('etag')) {
+      // Middleware wrapping end() still receives the original string and encoding.
+      if (typeof body === 'string' && res.end === S.prototype.end) body = Buffer.from(body, encoding)
+      res.setHeader('etag', createETag(body, encoding))
+    }
 
     // freshness
     if (req.fresh) res.statusCode = 304
@@ -72,7 +76,7 @@ export const send =
     const type = res.getHeader('Content-Type')
 
     if (type && typeof type === 'string') res.setHeader('Content-Type', setCharset(type, 'utf-8'))
-    else res.setHeader('Content-Type', setCharset('text/html', 'utf-8'))
+    else res.setHeader('Content-Type', 'text/html; charset=utf-8')
 
     return sendBody(req, res)(String(body))
   }

@@ -173,7 +173,7 @@ export const sendFile =
 
     for (const [k, v] of Object.entries(headers)) res.setHeader(k, v as string)
 
-    res.writeHead(status, headers)
+    res.writeHead(status)
 
     // HEAD gets the same headers as GET but no body, so the file never needs to be opened.
     if (req.method === 'HEAD') {

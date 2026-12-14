@@ -21,6 +21,54 @@ const trail = (x: string) => (x.charCodeAt(x.length - 1) === 47 ? x.substring(0,
 
 const mount = (fn: App | Handler) => (fn instanceof App ? fn.attach : fn)
 
+// Only index literal, case-insensitive route patterns. Keep middleware and
+// dynamic paths in a separate list, merged by registration position.
+class RouteIndex {
+  readonly literals = new Map<string, number[]>()
+  readonly fallback: number[] = []
+  readonly patterns: (RegExp | undefined)[] = []
+
+  constructor(stack: Middleware[]) {
+    for (let i = 0; i < stack.length; i++) {
+      const { path, regex, type } = stack[i]
+      const pattern = regex?.pattern
+      this.patterns.push(pattern)
+      if (type === 'route' && path && /^\/[\w/-]+$/.test(path) && pattern?.flags === 'i') {
+        const key = trail(path)
+        if (pattern.source === `^${key.replaceAll('/', '\\/')}\\/?$`) {
+          const name = key.toLowerCase()
+          const positions = this.literals.get(name)
+          if (positions) positions.push(i)
+          else this.literals.set(name, [i])
+          continue
+        }
+      }
+      this.fallback.push(i)
+    }
+  }
+
+  // The public middleware array can also be reordered or replaced directly.
+  matches(stack: Middleware[]) {
+    if (stack.length !== this.patterns.length) return false
+    for (let i = 0; i < stack.length; i++) {
+      if (stack[i].regex?.pattern !== this.patterns[i]) return false
+    }
+    return true
+  }
+
+  appendCandidates(stack: Middleware[], url: string, queue: Middleware[]) {
+    const literals = this.literals.get(trail(url).toLowerCase())
+    let next = 0
+    for (const position of this.fallback) {
+      while (literals && literals[next] < position) queue.push(stack[literals[next++]])
+      queue.push(stack[position])
+    }
+    if (literals) {
+      while (next < literals.length) queue.push(stack[literals[next++]])
+    }
+  }
+}
+
 /**
  * Decode named route params from a match of the route regex
  */
@@ -89,6 +137,9 @@ export class App<Req extends Request = Request, Res extends Response = Response>
   settings: AppSettings
   engines: Record<string, TemplateEngine> = {}
   applyExtensions?: Handler
+  #extensions?: Handler
+  #index?: RouteIndex
+  #linearSize = 0
   attach: (req: Req, res: Res, next?: NextFunction) => void
   cache: Record<string, unknown>
 
@@ -218,38 +269,54 @@ export class App<Req extends Request = Request, Res extends Response = Response>
     return app
   }
 
-  #find(url: string, method: string, exclude: Middleware[]): Middleware<Req, Res>[] {
-    const result: Middleware<Req, Res>[] = []
+  #routeIndex() {
+    const stack = this.middleware
+    if (stack.length < 32 || stack.length === this.#linearSize) return
+    if (this.#index?.matches(stack)) return this.#index
+    const index = new RouteIndex(stack)
+    if (index.fallback.length > stack.length / 2) {
+      this.#linearSize = stack.length
+      this.#index = undefined
+      return
+    }
+    this.#index = index
+    return index
+  }
 
-    for (let i = 0, middlewares = this.middleware, isHead = method === 'HEAD'; i < middlewares.length; i++) {
-      const m = middlewares[i]
-
-      // Regex is pre-compiled at registration time in pushMiddleware
-      if (!m.regex?.pattern.test(url)) {
-        continue
+  #find(url: string, method: string, queue: Middleware[]) {
+    const start = queue.length
+    const index = this.#routeIndex()
+    // Filter indexed candidates in place; small or dynamic stacks scan directly.
+    index?.appendCandidates(this.middleware, url, queue)
+    const stack = index ? queue : this.middleware
+    const isHead = method === 'HEAD'
+    let previous: RegExp | undefined
+    let matched = false
+    let end = start
+    for (let i = index ? start : 0; i < stack.length; i++) {
+      const m = stack[i]
+      if (m.method && m.method !== method && !(isHead && m.method === 'GET')) continue
+      const pattern = m.regex?.pattern
+      if (!pattern) continue
+      if (pattern !== previous || pattern.global || pattern.sticky) {
+        matched = pattern.test(url)
+        previous = pattern
       }
+      if (!matched) continue
 
       // Skip a mounted app when none of its middleware matches the rest of the url
       const app = m.app as App | undefined
       if (app?.middleware.length) {
-        const rest = m.path === '/' ? url : lead(url.replace(m.regex.pattern, ''))
+        const rest = m.path === '/' ? url : lead(url.replace(pattern, ''))
         if (!app.middleware.some((mw) => mw.regex?.pattern.test(rest))) continue
       }
 
-      // Filter by method (must match or have no method, HEAD also matches GET)
-      if (m.method && m.method !== method && !(isHead && m.method === 'GET')) {
-        continue
-      }
-
-      // Skip already-processed middleware
-      if (exclude.includes(m)) {
-        continue
-      }
-
-      result.push(m)
+      // Only exclude handlers already run before a rewrite, not newly queued ones.
+      if (start > 1 && queue.lastIndexOf(m, start - 1) !== -1) continue
+      queue[end++] = m
     }
-
-    return result
+    queue.length = end
+    if (end > start) queue.push(HEAD_HANDLER_MW)
   }
 
   handler<RenderOptions extends TemplateEngineOptions = TemplateEngineOptions>(
@@ -260,8 +327,12 @@ export class App<Req extends Request = Request, Res extends Response = Response>
     /* Set X-Powered-By header */
     const { xPoweredBy } = this.settings
     if (xPoweredBy) res.setHeader('X-Powered-By', typeof xPoweredBy === 'string' ? xPoweredBy : 'tinyhttp')
-    // @ts-expect-error typescript is not smart enough to understand "this" ts(2345)
-    const exts = this.applyExtensions || extendMiddleware<RenderOptions>(this)
+    let exts = this.applyExtensions || this.#extensions
+    if (!exts) {
+      // @ts-expect-error App is invariant in its request and response types
+      exts = extendMiddleware<RenderOptions>(this)
+      this.#extensions = exts
+    }
 
     const mw: Middleware[] = [
       {
@@ -282,7 +353,8 @@ export class App<Req extends Request = Request, Res extends Response = Response>
     const handle = (middleware: Middleware, pathname: string) => {
       const { path, handler, regex } = middleware
 
-      const match = regex?.pattern.exec(pathname)
+      const needsMatch = middleware.type === 'mw' || (Array.isArray(regex?.keys) && regex.keys.length > 0)
+      const match = needsMatch || regex?.pattern.global || regex?.pattern.sticky ? regex?.pattern.exec(pathname) : null
 
       let params: URLParams | undefined
 
@@ -296,9 +368,6 @@ export class App<Req extends Request = Request, Res extends Response = Response>
         }
       }
 
-      // params are decoded, use the length of the raw match
-      const prefixLength = match?.[0].length ?? (path as string).length
-
       req.params ??= {}
       if (params) Object.assign(req.params, params)
 
@@ -306,6 +375,7 @@ export class App<Req extends Request = Request, Res extends Response = Response>
       currentBaseUrl = req.baseUrl
 
       if (middleware.type === 'mw') {
+        const prefixLength = match?.[0].length ?? (path as string).length
         req.url = lead(req.originalUrl.slice(prefixLength))
         req.baseUrl = trail(req.originalUrl.slice(0, prefixLength))
       }
@@ -319,11 +389,13 @@ export class App<Req extends Request = Request, Res extends Response = Response>
     }
 
     let idx = 0
+    let queuedUrl: string | undefined
     let queuedPathname: string | undefined
 
     const loop = () => {
       req.originalUrl = req.baseUrl + req.url
-      const pathname = getPathname(req.url)
+      const pathname = queuedUrl === req.url && queuedPathname !== undefined ? queuedPathname : getPathname(req.url)
+      queuedUrl = req.url
 
       // Match the middleware once per pathname. While the pathname stays the same, everything that
       // matches it is already queued.
@@ -335,9 +407,7 @@ export class App<Req extends Request = Request, Res extends Response = Response>
         }
         queuedPathname = pathname
 
-        const matched = this.#find(pathname, req.method as string, mw)
-
-        if (matched.length) mw.push(...matched, HEAD_HANDLER_MW)
+        this.#find(pathname, req.method as string, mw)
         if (this.parent == null) {
           mw.push({
             handler: this.noMatchHandler,
