@@ -272,10 +272,16 @@ export class Router<App extends Router = any, Req = any, Res = any> implements R
     return this.#route(undefined, args)
   }
 
-  protected parseUse([base, ...rest]: UseMethodParams<Req, Res>) {
-    const first = Array.isArray(base) ? base : [base]
-    const paths = first.filter((item): item is string => typeof item === 'string')
-    const handlers = first.filter((item) => typeof item !== 'string').concat(rest.flat())
+  protected parseUse(args: UseMethodParams<Req, Res>) {
+    const base = args[0]
+    if (!Array.isArray(base)) {
+      const hasPath = typeof base === 'string'
+      const handlers = hasPath ? args.slice(1) : args
+      return { paths: [hasPath ? base : '/'], handlers: handlers.some(Array.isArray) ? handlers.flat() : handlers }
+    }
+
+    const paths = base.filter((item): item is string => typeof item === 'string')
+    const handlers = base.filter((item) => typeof item !== 'string').concat(args.slice(1).flat())
 
     return { paths: paths.length ? paths : ['/'], handlers }
   }
