@@ -938,6 +938,13 @@ describe('util', () => {
       })
     })
 
+    it('strips only spaces adjacent to delimiters', () => {
+      const result = acceptParams(' text/plain  ;  q  =  0.5  ;  note  =  two words  ')
+      expect(result.value).toBe(' text/plain')
+      expect(result.quality).toBe(0.5)
+      expect(result.params).toEqual({ note: 'two words  ' })
+    })
+
     it('handles an index argument', () => {
       const result = acceptParams('text/plain; charset=utf-8', 3)
       expect(result).toEqual({
