@@ -1,5 +1,12 @@
 # @tinyhttp/app
 
+## 3.0.21
+
+### Patch Changes
+
+- Updated dependencies [f6c08cb]
+  - @tinyhttp/router@2.2.8
+
 ## 3.0.20
 
 ### Patch Changes
