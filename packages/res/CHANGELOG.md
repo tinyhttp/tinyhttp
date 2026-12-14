@@ -1,5 +1,13 @@
 # @tinyhttp/res
 
+## 2.3.5
+
+### Patch Changes
+
+- f762297: Avoid quadratic processing of long runs of spaces when parsing media type parameters in `res.format()`.
+- Updated dependencies [1da908b]
+  - @tinyhttp/send@2.2.14
+
 ## 2.3.4
 
 ### Patch Changes
