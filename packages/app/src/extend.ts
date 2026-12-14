@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { Accepts } from '@tinyhttp/accepts'
-import { compile } from '@tinyhttp/proxy-addr'
+import { all, compile } from '@tinyhttp/proxy-addr'
 import {
   checkIfXMLHttpRequest,
   getFreshOrStale,
@@ -32,7 +32,8 @@ import {
 import type { NextFunction } from '@tinyhttp/router'
 import type { App } from './app.js'
 import type { Handler } from './index.js'
-import { getHost, getIP, getIPs, getProtocol, getSubdomains, type Request } from './request.js'
+import { normalizeAddress, subdomainsFromHost } from './network.js'
+import { getHost, getProtocol, type Request } from './request.js'
 import type { Response } from './response.js'
 import { renderTemplate } from './response.js'
 import type { TemplateEngineOptions } from './types.js'
@@ -42,6 +43,7 @@ const kNext = Symbol('tinyhttp.next')
 const kReq = Symbol('tinyhttp.req')
 const kRes = Symbol('tinyhttp.res')
 const kAccepts = Symbol('tinyhttp.accepts')
+const trustNone = compile(0)
 
 type ExtendedRequest = Request & { [kRes]: Response; [kAccepts]?: Accepts }
 type ExtendedResponse = Response & { [kReq]: Request; [kApp]: App; [kNext]: NextFunction }
@@ -188,8 +190,8 @@ export const extendMiddleware = <EngineOptions extends TemplateEngineOptions = T
     }
 
     if (settings?.networkExtensions) {
-      let trust = settings?.['trust proxy'] || 0
-      if (trust && typeof trust !== 'function') {
+      let trust = settings['trust proxy'] || trustNone
+      if (typeof trust !== 'function') {
         trust = compile(trust)
         settings['trust proxy'] = trust
       }
@@ -198,9 +200,10 @@ export const extendMiddleware = <EngineOptions extends TemplateEngineOptions = T
       const host = getHost(req, trust)
       req.hostname = host?.hostname
       req.port = host?.port
-      req.subdomains = getSubdomains(req, trust, settings.subdomainOffset)
-      req.ip = getIP(req, trust)
-      req.ips = getIPs(req, trust)
+      req.subdomains = subdomainsFromHost(host?.hostname, settings.subdomainOffset)
+      const addresses = all(req, trust)
+      req.ip = normalizeAddress(addresses[addresses.length - 1])
+      req.ips = addresses
     }
 
     req.query = getQueryParams(req.url)

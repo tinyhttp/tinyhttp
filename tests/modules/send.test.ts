@@ -79,6 +79,25 @@ describe('json(body)', () => {
 })
 
 describe('send(body)', () => {
+  it('sends identical UTF-8 bytes and ETags with and without an end wrapper', async () => {
+    const body = 'héllo 世界 🌍'
+    const app = runServer((req, res) => {
+      if (req.url === '/wrapped') {
+        const end = res.end.bind(res)
+        res.end = ((chunk: string, encoding: BufferEncoding) => {
+          expect(chunk).toBe(body)
+          expect(encoding).toBe('utf8')
+          return end(chunk, encoding)
+        }) as typeof res.end
+      }
+      send(req, res)(body)
+    })
+    const fetch = makeFetch(app)
+    const response = await fetch('/').expectBody(body)
+    const wrapped = await fetch('/wrapped').expectBody(body)
+    expect(response.headers.has('etag')).toBe(true)
+    expect(wrapped.headers.get('etag')).toBe(response.headers.get('etag'))
+  })
   it('should send a plain text', async () => {
     const app = runServer((req, res) => send(req, res)('Hello World'))
 

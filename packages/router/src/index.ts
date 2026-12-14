@@ -54,6 +54,8 @@ const METHODS = [
 
 export type Method = (typeof METHODS)[number]
 
+const methodNames = METHODS.map((method) => method.toLowerCase())
+
 export type MiddlewareType = 'mw' | 'route'
 
 type RegexParams = {
@@ -169,10 +171,16 @@ export const pushMiddleware =
     fullPaths?: string[]
     apps?: unknown[]
   }): void => {
-    const fns = handlers?.flat() ?? []
-    if (handler !== undefined) fns.unshift(handler)
-    else if (typeof path === 'function') fns.unshift(path)
-    if (!fns.length || !fns.every((fn) => typeof fn === 'function')) {
+    let fns: unknown[] = handlers ?? []
+    for (let i = 0; i < fns.length; i++) {
+      if (typeof fns[i] !== 'function') {
+        fns = fns.flat()
+        break
+      }
+    }
+    if (handler !== undefined) fns = [handler, ...fns]
+    else if (typeof path === 'function') fns = [path, ...fns]
+    if (!fns.length || !fns.every((fn): fn is Handler<Req, Res> => typeof fn === 'function')) {
       throw new TypeError('Expected one or more handler functions')
     }
 
@@ -239,8 +247,8 @@ export class Router<App extends Router = any, Req = any, Res = any> implements R
   unsubscribe!: RIM<Req, Res, this>
 
   constructor() {
-    for (const m of METHODS) {
-      this[m.toLowerCase()] = this.add(m as Method)
+    for (let i = 0; i < METHODS.length; i++) {
+      this[methodNames[i]] = this.add(METHODS[i])
     }
   }
 

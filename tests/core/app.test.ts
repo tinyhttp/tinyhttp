@@ -178,6 +178,57 @@ describe('Testing App routing', () => {
     await makeFetch(app.listen())('/').expect(200, 'Hello world')
     expect(test).toHaveBeenCalledTimes(1)
   })
+  it('keeps literal, dynamic and mounted handlers in order across rewrites and stack changes', async () => {
+    const app = new App()
+    const calls: string[] = []
+    for (let i = 0; i < 40; i++) app.get(`/unused/${i}`, (_req, res) => res.end('unused'))
+    app.get('/old', (req, _res, next) => {
+      req.url = '/ITEMS/42/?q=1'
+      next()
+    })
+    app.get('/items/:id', (req, _res, next) => {
+      calls.push(req.params.id)
+      next()
+    })
+    app.all('/items/42', (_req, _res, next) => {
+      calls.push('literal')
+      next()
+    })
+    app.use('/items', (req, _res, next) => {
+      calls.push(req.url)
+      next()
+    })
+    app.post('/items/42', (_req, res) => res.end('post'))
+    app.get('/items/42/', (_req, res) => res.end(calls.join(',')))
+    const fetch = makeFetch(app.listen())
+    await fetch('/old').expect(200, '42,literal,/42/?q=1')
+    await fetch('/late').expect(404)
+    app.get('/late', (_req, res) => res.end('late'))
+    await fetch('/late').expect(200, 'late')
+    app.middleware.reverse()
+    await fetch('/unused/0').expect(200, 'unused')
+    await fetch('/LATE/').expect(200, 'late')
+  })
+  it('preserves HEAD fallback and parameters across shared route handlers on large dynamic stacks', async () => {
+    const app = new App()
+    for (let i = 0; i < 40; i++) {
+      app.get(
+        `/dynamic/${i}/:id`,
+        (req, res, next) => {
+          res.setHeader('X-First', req.params.id)
+          next()
+        },
+        (req, res) => {
+          res.setHeader('X-Second', req.params.id)
+          res.end('body')
+        }
+      )
+    }
+    await makeFetch(app.listen())('/dynamic/32/abc', { method: 'HEAD' })
+      .expect(200, '')
+      .expectHeader('X-First', 'abc')
+      .expectHeader('X-Second', 'abc')
+  })
   it('responds with 404 once every matched middleware has called next', async () => {
     const app = new App()
 
