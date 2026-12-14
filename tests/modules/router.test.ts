@@ -374,6 +374,28 @@ describe('Testing HTTP methods', () => {
 
     expect(router.middleware[0].type).toBe('route')
   })
+
+  it('app.all should register every path of an array', () => {
+    const router = new Router()
+
+    router.all(['/a', '/b'], () => void 0)
+
+    expect(router.middleware.map((m) => [m.path, m.method])).toEqual([
+      ['/a', undefined],
+      ['/b', undefined]
+    ])
+  })
+
+  it('app.msearch should register every path of an array', () => {
+    const router = new Router()
+
+    router.msearch(['/a', '/b'], () => void 0)
+
+    expect(router.middleware.map((m) => [m.path, m.method])).toEqual([
+      ['/a', 'M-SEARCH'],
+      ['/b', 'M-SEARCH']
+    ])
+  })
   it('should push a dummy GET HTTP method and its handlers and expect the middleware object to match', () => {
     function dummyHandler(_req, res) {
       res.send('Hello World!')
