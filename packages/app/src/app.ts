@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { getPathname } from '@tinyhttp/req'
 import type { Handler, Middleware, NextFunction, UseMethodParams } from '@tinyhttp/router'
-import { parsePath, pushMiddleware, Router } from '@tinyhttp/router'
+import { pushMiddleware, Router } from '@tinyhttp/router'
 import { ExtendedIncomingMessage, ExtendedServerResponse, extendMiddleware } from './extend.js'
 import type { TemplateEngineOptions } from './index.js'
 import type { ErrorHandler } from './onError.js'
@@ -132,7 +132,7 @@ export class App<Req extends Request = Request, Res extends Response = Response>
   }
 
   path() {
-    return this.parent ? this.parent.path() + this.mountpath : ''
+    return this.parent ? trail(this.parent.path()) + this.mountpath : ''
   }
 
   engine<RenderOptions extends TemplateEngineOptions = TemplateEngineOptions>(
@@ -189,53 +189,22 @@ export class App<Req extends Request = Request, Res extends Response = Response>
     }
   }
   use(...args: UseMethodParams<Req, Res, AppInterface<any, any>>): this {
-    const base = args[0]
-
-    const fns = args.slice(1).flat()
-
-    let pathArray: string[] = []
-    if (typeof base === 'function' || base instanceof App) {
-      fns.unshift(base)
-    } else {
-      // if base is not an array of paths, then convert it to an array.
-      let basePaths: string[] = []
-      if (Array.isArray(base)) basePaths = base as string[]
-      else if (typeof base === 'string') basePaths = [base]
-
-      basePaths = basePaths.filter((element) => {
-        if (typeof element === 'string') {
-          pathArray.push(element)
-          return false
-        }
-        return true
-      })
-      fns.unshift(...basePaths)
-    }
-    pathArray = pathArray.length ? pathArray.map((path) => lead(path)) : ['/']
-
+    const { paths, handlers: fns } = this.parseUse(args)
+    const pathArray = paths.map(lead)
     const mountpath = pathArray.join(', ')
-
-    for (const fn of fns) {
-      if (fn instanceof App) {
-        for (const path of pathArray) {
-          fn.mountpath = mountpath
-          this.apps[path] = fn
-          // @ts-expect-error typescript is not smart enough to understand "this" ts(2345)
-          fn.parent = this
-        }
-      }
-    }
-    const handlers = fns.map((fn) => mount(fn as App | Handler))
+    const handlers = fns.map(mount)
+    const apps = fns.map((fn) => (fn instanceof App ? fn : undefined))
 
     for (const path of pathArray) {
-      pushMiddleware(this.middleware)({
-        path,
-        regex: parsePath(path, true),
-        type: 'mw',
-        handler: handlers[0],
-        handlers: handlers.slice(1),
-        apps: fns.map((fn) => (fn instanceof App ? fn : undefined))
-      })
+      pushMiddleware(this.middleware)({ path, type: 'mw', handlers, apps })
+    }
+
+    for (const app of apps) {
+      if (!app) continue
+      app.mountpath = mountpath
+      // @ts-expect-error typescript is not smart enough to understand "this" ts(2345)
+      app.parent = this
+      for (const path of pathArray) this.apps[path] = app
     }
 
     return this

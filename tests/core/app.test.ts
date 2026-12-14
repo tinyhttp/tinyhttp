@@ -906,6 +906,16 @@ describe('Route handlers', () => {
 })
 
 describe('Subapps', () => {
+  it('rejects invalid handlers before mounting a sub-app', () => {
+    const app = new App()
+    const subapp = new App()
+
+    expect(() => app.use('/books', [])).toThrow(TypeError)
+    expect(() => app.use('/books', subapp, ['invalid'])).toThrow(TypeError)
+    expect(app.middleware).toHaveLength(0)
+    expect(app.apps).toEqual({})
+    expect(subapp.parent).toBeUndefined()
+  })
   it('sub-app mounts on a specific path', () => {
     const app = new App()
 
@@ -1117,6 +1127,19 @@ describe('Subapps', () => {
     app.use('/blog', subapp)
 
     expect(subsubapp.path()).toBe('/blog/admin')
+  })
+  it.each([
+    ['/', '/books'],
+    ['/store/', '/store/books']
+  ])('app.path() joins a parent mounted at %s with a single slash', (prefix, expected) => {
+    const app = new App()
+    const store = new App()
+    const books = new App()
+
+    app.use(prefix, store)
+    store.use('/books', books)
+
+    expect(books.path()).toBe(expected)
   })
   it('app.path() should nest multiple mountpaths for a single subapp', () => {
     const app = new App()
