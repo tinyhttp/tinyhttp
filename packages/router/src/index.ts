@@ -148,20 +148,6 @@ export const parsePath = (path: string, loose?: boolean) => {
   return rg(escaped, loose)
 }
 
-const createMiddlewareFromRoute = <Req = any, Res = any>({
-  path,
-  handler,
-  fullPath,
-  method
-}: MethodHandler<Req, Res> & {
-  method?: Method
-}) => ({
-  method,
-  handler: handler || (path as Handler),
-  path: typeof path === 'string' ? path : '/',
-  fullPath: typeof path === 'string' ? fullPath : path
-})
-
 /**
  * Push wares to a middleware array
  * @param mw Middleware arrays
@@ -183,21 +169,11 @@ export const pushMiddleware =
     fullPaths?: string[]
     apps?: unknown[]
   }): void => {
-    const m = createMiddlewareFromRoute<Req, Res>({ path, handler, method, type, fullPath: fullPaths?.[0] })
-
-    let waresFromHandlers: ReturnType<typeof createMiddlewareFromRoute<Req, Res>>[] = []
-    let idx = 1
-
-    if (handlers) {
-      waresFromHandlers = handlers.flat().map((handler) =>
-        createMiddlewareFromRoute<Req, Res>({
-          path,
-          handler: handler as Handler,
-          method,
-          type,
-          fullPath: fullPaths == null ? undefined : fullPaths[idx++]
-        })
-      )
+    const fns = handlers?.flat() ?? []
+    if (handler !== undefined) fns.unshift(handler)
+    else if (typeof path === 'function') fns.unshift(path)
+    if (!fns.length || !fns.every((fn) => typeof fn === 'function')) {
+      throw new TypeError('Expected one or more handler functions')
     }
 
     const isMw = type === 'mw'
@@ -209,20 +185,12 @@ export const pushMiddleware =
         keys: regex.keys.map((k) => (k === '*' ? 'wild' : k))
       }
     }
-    let appIdx = 0
-    for (const mdw of [m, ...waresFromHandlers]) {
-      const app = apps?.[appIdx++]
-      // Pre-compile regex at registration time for better request performance
-      const mdwPath = mdw.path as string | undefined
-      const mdwFullPath = mdw.fullPath as string | undefined
-      /* c8 ignore next -- precompiledRegex branch is tested but V8 coverage doesn't track ?? operator correctly */
-      const regex = normalizeKeys(
-        precompiledRegex ?? (typeof mdwPath === 'string' ? parsePath(mdwPath, isMw) : undefined)
-      )
-      const fullPathRegex = normalizeKeys(
-        isMw && typeof mdwFullPath === 'string' ? parsePath(mdwFullPath, true) : undefined
-      )
-      mw.push({ ...mdw, type, path: mdwPath, fullPath: mdwFullPath, regex, fullPathRegex, app })
+    const mdwPath = typeof path === 'string' ? path : '/'
+    const regex = normalizeKeys(precompiledRegex ?? parsePath(mdwPath, isMw))
+    for (const [i, fn] of fns.entries()) {
+      const fullPath = (typeof path === 'function' ? path : fullPaths?.[i]) as string | undefined
+      const fullPathRegex = normalizeKeys(isMw && typeof fullPath === 'string' ? parsePath(fullPath, true) : undefined)
+      mw.push({ method, handler: fn, type, path: mdwPath, fullPath, regex, fullPathRegex, app: apps?.[i] })
     }
   }
 
@@ -277,14 +245,13 @@ export class Router<App extends Router = any, Req = any, Res = any> implements R
   }
 
   #route(method: Method | undefined, args: RouterMethodParams<Req, Res>): this {
-    const handlers = args.slice(1).flat() as Handler<Req, Res>[]
+    const handlers = args.slice(1) as RouterHandler<Req, Res>[]
     const paths = Array.isArray(args[0]) ? args[0].filter((p) => typeof p === 'string') : [args[0]]
 
     for (const path of paths) {
       pushMiddleware<Req, Res>(this.middleware)({
         path,
-        handler: handlers[0],
-        handlers: handlers.slice(1),
+        handlers,
         method,
         type: 'route'
       })
@@ -305,30 +272,21 @@ export class Router<App extends Router = any, Req = any, Res = any> implements R
     return this.#route(undefined, args)
   }
 
+  protected parseUse([base, ...rest]: UseMethodParams<Req, Res>) {
+    const first = Array.isArray(base) ? base : [base]
+    const paths = first.filter((item): item is string => typeof item === 'string')
+    const handlers = first.filter((item) => typeof item !== 'string').concat(rest.flat())
+
+    return { paths: paths.length ? paths : ['/'], handlers }
+  }
+
   /**
    * Push middleware to the stack
    */
   use(...args: UseMethodParams<Req, Res, App>): this {
-    const base = args[0]
-
-    const handlers = args.slice(1).flat()
-
-    if (typeof base === 'string') {
-      pushMiddleware(this.middleware)({
-        path: base,
-        handler: handlers[0] as Handler,
-        handlers: handlers.slice(1) as Handler[],
-        type: 'mw'
-      })
-    } else {
-      pushMiddleware(this.middleware)({
-        path: '/',
-        handler: Array.isArray(base) ? (base[0] as Handler) : (base as Handler),
-        handlers: Array.isArray(base)
-          ? [...(base.slice(1) as Handler[]), ...(handlers as Handler[])]
-          : (handlers as Handler[]),
-        type: 'mw'
-      })
+    const { paths, handlers } = this.parseUse(args)
+    for (const path of paths) {
+      pushMiddleware(this.middleware)({ path, handlers, type: 'mw' })
     }
 
     return this

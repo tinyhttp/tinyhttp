@@ -61,10 +61,51 @@ describe('Testing Router', () => {
 
       expect(app.middleware.every((x) => x.path === '/path')).toBe(true)
     })
+    it('registers each handler in order on every mount path', () => {
+      const router = new Router()
+      const first = () => void 0
+      const second = () => void 0
+
+      router.use(['/books', '/authors'], [first, second])
+
+      expect(router.middleware.map(({ path, handler }) => [path, handler])).toEqual([
+        ['/books', first],
+        ['/books', second],
+        ['/authors', first],
+        ['/authors', second]
+      ])
+    })
+    it('rejects missing middleware at registration', () => {
+      const router = new Router()
+
+      expect(() => router.use('/books')).toThrow(TypeError)
+      expect(() => router.use([])).toThrow(TypeError)
+      expect(router.middleware).toHaveLength(0)
+    })
   })
 })
 
 describe('Testing HTTP methods', () => {
+  it('rejects missing or invalid handlers before registering any routes', () => {
+    const router = new Router()
+
+    expect(() => router.get('/books')).toThrow(TypeError)
+    expect(() => router.post('/books', [])).toThrow(TypeError)
+    expect(() => router.all(['/books', '/authors'], () => void 0, ['invalid'])).toThrow(TypeError)
+    expect(router.middleware).toHaveLength(0)
+  })
+  it('keeps the first handler when the route path is omitted', () => {
+    const router = new Router()
+    const first = () => void 0
+    const second = () => void 0
+
+    router.get(first, second)
+
+    expect(router.middleware.map(({ path, handler }) => [path, handler])).toEqual([
+      ['/', first],
+      ['/', second]
+    ])
+  })
   it('should accept arrays for first second arg', () => {
     const router = new Router()
 
@@ -426,10 +467,12 @@ describe('Testing HTTP methods', () => {
       fullPaths: fullPaths,
       handlers: [dummyHandler]
     })
+    expect(middleware).toHaveLength(1)
     expect(middleware[0]).toMatchObject({
       path: '/',
       method: 'GET',
-      type: 'route'
+      type: 'route',
+      handler: dummyHandler
     })
   })
   it('should compile the full path of a middleware', () => {
