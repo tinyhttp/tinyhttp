@@ -209,6 +209,42 @@ describe('Testing App routing', () => {
     await fetch('/unused/0').expect(200, 'unused')
     await fetch('/LATE/').expect(200, 'late')
   })
+  it('runs authorization before indexed routes, including after a rewrite', async () => {
+    const app = new App()
+    const served = vi.fn()
+    app.get('/alias', (req, _res, next) => {
+      req.url = '/private/report'
+      next()
+    })
+    app.use('/private', (req, res, next) => {
+      if (req.get('authorization') === 'Bearer allowed') return next()
+      res.sendStatus(403)
+    })
+    for (let i = 0; i < 40; i++) app.get(`/public/${i}`, (_req, res) => res.end())
+    app.get('/private/report', (_req, res) => {
+      served()
+      res.end('report')
+    })
+    const fetch = makeFetch(app.listen())
+    await fetch('/PRIVATE/report/').expect(403)
+    await fetch('/private/report', { method: 'HEAD' }).expect(403)
+    await fetch('/alias').expect(403)
+    expect(served).not.toHaveBeenCalled()
+    await fetch('/alias', { headers: { authorization: 'Bearer allowed' } }).expect(200, 'report')
+    expect(served).toHaveBeenCalledTimes(1)
+  })
+  it('honors replaced and removed route patterns after indexing', async () => {
+    const app = new App()
+    for (let i = 0; i < 40; i++) app.get(`/item/${i}`, (_req, res) => res.end(String(i)))
+    const fetch = makeFetch(app.listen())
+    await fetch('/item/0').expect(200, '0')
+    app.middleware[0].regex = { pattern: /^\/alias$/i, keys: [] }
+    app.middleware[1].regex = undefined
+    await fetch('/alias').expect(200, '0')
+    await fetch('/item/0').expect(404)
+    await fetch('/item/1').expect(404)
+    await fetch('/item/2').expect(200, '2')
+  })
   it('preserves HEAD fallback and parameters across shared route handlers on large dynamic stacks', async () => {
     const app = new App()
     for (let i = 0; i < 40; i++) {

@@ -1,7 +1,7 @@
 import { Agent } from 'node:http'
 import { makeFetch } from 'supertest-fetch'
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
-import { getHost, getIP, getProtocol, type Request } from '../../packages/app/src'
+import { getHost, getIP, getProtocol, getSubdomains, type Request } from '../../packages/app/src'
 import { App } from '../../packages/app/src/app'
 import * as req from '../../packages/req/src'
 import { InitAppAndTest } from '../../test_helpers/initAppAndTest'
@@ -486,6 +486,48 @@ describe('Request properties', () => {
 
       expect(getProtocol(reqWith(true), 0)).toBe('https')
       expect(getProtocol(reqWith(false), 0)).toBe('http')
+    })
+    it('keeps network extensions within the configured proxy trust boundary', async () => {
+      const app = new App({ settings: { networkExtensions: true } })
+      app.get('/', (req, res) => {
+        res.json({
+          ip: req.ip,
+          ips: req.ips?.slice(1),
+          hostname: req.hostname,
+          subdomains: req.subdomains,
+          protocol: req.protocol
+        })
+      })
+      const fetch = makeFetch(app.listen())
+      const headers = {
+        'X-Forwarded-For': '192.0.2.1, 192.0.2.2',
+        'X-Forwarded-Host': 'api.example.org',
+        'X-Forwarded-Proto': 'https'
+      }
+      const direct = await fetch('/')
+      await fetch('/', { headers }).expect(200, await direct.json())
+      app.set('trust proxy', 1)
+      await fetch('/', { headers }).expect(200, {
+        ip: '192.0.2.2',
+        ips: ['192.0.2.2'],
+        hostname: 'api.example.org',
+        subdomains: ['api'],
+        protocol: 'https'
+      })
+    })
+    it('getSubdomains respects proxy trust and the subdomain offset', async () => {
+      const { fetch } = InitAppAndTest((req, res) => {
+        res.json({
+          direct: getSubdomains(req, 0),
+          forwarded: getSubdomains(req, 1),
+          custom: getSubdomains(req, 1, 3)
+        })
+      })
+      await fetch('/', { headers: { 'X-Forwarded-Host': 'API.EU.example.org:443' } }).expect(200, {
+        direct: [],
+        forwarded: ['eu', 'api'],
+        custom: ['api']
+      })
     })
     it('req.subdomains is empty by default', async () => {
       const { fetch } = InitAppAndTest(
