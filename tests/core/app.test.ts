@@ -738,6 +738,25 @@ describe('HTTP methods', () => {
     await fetch('/head', { method: 'HEAD' }).expect(200).expectHeader('X-Handler', 'head')
     await fetch('/all', { method: 'HEAD' }).expect(200).expectHeader('X-Handler', 'all')
   })
+  it('app.all runs for every path in an array', async () => {
+    const app = new App()
+
+    app.all(['/admin', '/billing'], (req, res, next) => {
+      if (req.headers.authorization !== 'secret') return void res.status(403).send('denied')
+      next()
+    })
+    app.get('/', (_, res) => res.send('root'))
+    app.get('/admin', (_, res) => res.send('admin'))
+    app.post('/billing', (_, res) => res.send('billing'))
+
+    const fetch = makeFetch(app.listen())
+
+    await fetch('/').expect(200, 'root')
+    await fetch('/admin').expect(403, 'denied')
+    await fetch('/billing', { method: 'POST' }).expect(403, 'denied')
+    await fetch('/admin', { headers: { authorization: 'secret' } }).expect(200, 'admin')
+    await fetch('/billing', { method: 'POST', headers: { authorization: 'secret' } }).expect(200, 'billing')
+  })
 })
 
 describe('Route handlers', () => {

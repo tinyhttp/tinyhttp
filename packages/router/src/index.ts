@@ -276,60 +276,33 @@ export class Router<App extends Router = any, Req = any, Res = any> implements R
     }
   }
 
-  add(method: Method) {
-    return (...args: RouterMethodParams<Req, Res>): this => {
-      const handlers = args.slice(1).flat() as Handler<Req, Res>[]
-      if (Array.isArray(args[0])) {
-        for (const arg of Object.values(args[0])) {
-          if (typeof arg === 'string') {
-            pushMiddleware<Req, Res>(this.middleware)({
-              path: arg,
-              handler: handlers[0],
-              handlers: handlers.slice(1),
-              method,
-              type: 'route'
-            })
-          }
-        }
-      } else {
-        pushMiddleware<Req, Res>(this.middleware)({
-          path: args[0],
-          handler: handlers[0],
-          handlers: handlers.slice(1),
-          method,
-          type: 'route'
-        })
-      }
+  #route(method: Method | undefined, args: RouterMethodParams<Req, Res>): this {
+    const handlers = args.slice(1).flat() as Handler<Req, Res>[]
+    const paths = Array.isArray(args[0]) ? args[0].filter((p) => typeof p === 'string') : [args[0]]
 
-      return this
+    for (const path of paths) {
+      pushMiddleware<Req, Res>(this.middleware)({
+        path,
+        handler: handlers[0],
+        handlers: handlers.slice(1),
+        method,
+        type: 'route'
+      })
     }
+
+    return this
+  }
+
+  add(method: Method) {
+    return (...args: RouterMethodParams<Req, Res>): this => this.#route(method, args)
   }
 
   msearch(...args: RouterMethodParams<Req, Res>): this {
-    const handlers = args.slice(1).flat() as Handler<Req, Res>[]
-
-    pushMiddleware<Req, Res>(this.middleware)({
-      path: args[0],
-      handler: handlers[0],
-      handlers: handlers.slice(1),
-      method: 'M-SEARCH',
-      type: 'route'
-    })
-
-    return this
+    return this.#route('M-SEARCH', args)
   }
 
   all(...args: RouterMethodParams<Req, Res>): this {
-    const handlers = args.slice(1).flat() as Handler<Req, Res>[]
-
-    pushMiddleware(this.middleware)({
-      path: args[0],
-      handler: handlers[0],
-      handlers: handlers.slice(1),
-      type: 'route'
-    })
-
-    return this
+    return this.#route(undefined, args)
   }
 
   /**
