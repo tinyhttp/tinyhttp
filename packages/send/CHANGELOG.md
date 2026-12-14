@@ -1,5 +1,11 @@
 # @tinyhttp/send
 
+## 2.2.14
+
+### Patch Changes
+
+- 1da908b: Reduce repeated route matching, middleware registration work, network header parsing and response encoding. Index literal routes in larger stacks while preserving middleware order and URL rewrites.
+
 ## 2.2.13
 
 ### Patch Changes

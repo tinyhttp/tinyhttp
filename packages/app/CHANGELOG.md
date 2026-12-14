@@ -1,5 +1,19 @@
 # @tinyhttp/app
 
+## 3.0.22
+
+### Patch Changes
+
+- 1da908b: Reduce repeated route matching, middleware registration work, network header parsing and response encoding. Index literal routes in larger stacks while preserving middleware order and URL rewrites.
+- 97783b5: Register middleware on every path passed to `Router.use()` and preserve handler order when the route path is omitted. Missing or invalid handlers now throw a `TypeError` at registration time.
+
+  Fix duplicate slashes in `app.path()` when a parent is mounted at `/` or a path ending in `/`.
+- Updated dependencies [1da908b]
+- Updated dependencies [f762297]
+- Updated dependencies [97783b5]
+  - @tinyhttp/router@2.2.9
+  - @tinyhttp/res@2.3.5
+
 ## 3.0.21
 
 ### Patch Changes
