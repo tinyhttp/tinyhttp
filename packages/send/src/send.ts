@@ -38,7 +38,11 @@ export const sendBody =
       body = ''
     }
 
-    if (req.method === 'HEAD' || body === undefined) res.end('')
+    if (req.method === 'HEAD') {
+      // Node.js doesn't compute Content-Length for HEAD, send the one of a GET
+      if (body && !res.getHeader('Content-Length')) res.setHeader('Content-Length', Buffer.byteLength(body, encoding))
+      res.end('')
+    } else if (body === undefined) res.end('')
     else if (typeof body === 'string') res.end(body, encoding)
     else res.end(body)
 
