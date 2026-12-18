@@ -76,6 +76,15 @@ describe('json(body)', () => {
       .expectHeader('Content-Type', 'application/json')
       .expectBody('')
   })
+  it('should send the Content-Length of a GET on a HEAD request when req is passed', async () => {
+    const app = new App()
+    app.use((_req, res) => res.json({ hello: 'world' }))
+    const fetch = makeFetch(app.listen())
+
+    await fetch('/').expectStatus(200).expectHeader('Content-Length', '22')
+
+    await fetch('/', { method: 'HEAD' }).expectStatus(200).expectHeader('Content-Length', '22').expectBody('')
+  })
 })
 
 describe('send(body)', () => {
@@ -179,6 +188,18 @@ describe('send(body)', () => {
     await makeFetch(app)('/', {
       method: 'HEAD'
     }).expectBody('')
+  })
+  it('should send the Content-Length of a GET on a HEAD request', async () => {
+    const app = runServer((req, res) => send(req, res)('héllo 世界'))
+    const fetch = makeFetch(app)
+
+    const get = await fetch('/').expectStatus(200).expectHeader('Content-Length', '13')
+
+    const head = await fetch('/', { method: 'HEAD' })
+      .expectStatus(200)
+      .expectHeader('Content-Length', '13')
+      .expectBody('')
+    expect(head.headers.get('ETag')).toBe(get.headers.get('ETag'))
   })
   it('should send nothing if body is empty', async () => {
     const app = runServer((req, res) => send(req, res)(null))
