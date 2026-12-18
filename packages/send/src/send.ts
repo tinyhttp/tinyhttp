@@ -36,6 +36,13 @@ export const sendBody =
       res.removeHeader('Transfer-Encoding')
       res.setHeader('Content-Length', '0')
       body = ''
+    } else if (
+      req.method === 'HEAD' &&
+      res.getHeader('Content-Length') === undefined &&
+      res.getHeader('Transfer-Encoding') === undefined
+    ) {
+      // Node cannot infer the GET length when HEAD omits the body.
+      res.setHeader('Content-Length', Buffer.byteLength(body ?? '', encoding))
     }
 
     if (req.method === 'HEAD' || body === undefined) res.end('')
