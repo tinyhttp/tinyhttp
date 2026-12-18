@@ -201,6 +201,31 @@ describe('send(body)', () => {
       .expectBody('')
     expect(head.headers.get('ETag')).toBe(get.headers.get('ETag'))
   })
+  it.each(['', null])('should send a zero Content-Length for an empty HEAD response to send(%j)', async (body) => {
+    const fetch = makeFetch(runServer((req, res) => send(req, res)(body)))
+
+    await fetch('/').expectHeader('Content-Length', '0')
+    await fetch('/', { method: 'HEAD' }).expectHeader('Content-Length', '0').expectBody('')
+  })
+  it('should preserve an explicit numeric Content-Length of zero on HEAD', async () => {
+    const app = runServer((req, res) => {
+      res.setHeader('Content-Length', 0)
+      send(req, res)('Hello')
+    })
+
+    await makeFetch(app)('/', { method: 'HEAD' }).expectHeader('Content-Length', '0').expectBody('')
+  })
+  it('should not add Content-Length when Transfer-Encoding is set on HEAD', async () => {
+    const app = runServer((req, res) => {
+      res.setHeader('Transfer-Encoding', 'chunked')
+      send(req, res)('Hello')
+    })
+
+    await makeFetch(app)('/', { method: 'HEAD' })
+      .expectHeader('Transfer-Encoding', 'chunked')
+      .expectHeader('Content-Length', null)
+      .expectBody('')
+  })
   it('should send nothing if body is empty', async () => {
     const app = runServer((req, res) => send(req, res)(null))
 
