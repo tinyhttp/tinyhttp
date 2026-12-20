@@ -504,8 +504,8 @@ describe('Request properties', () => {
         'X-Forwarded-Host': 'api.example.org',
         'X-Forwarded-Proto': 'https'
       }
-      const direct = await fetch('/')
-      await fetch('/', { headers }).expect(200, await direct.json())
+      const direct = await (await fetch('/')).json()
+      await fetch('/', { headers }).expect(200, direct)
       app.set('trust proxy', 1)
       await fetch('/', { headers }).expect(200, {
         ip: '192.0.2.2',
@@ -514,6 +514,16 @@ describe('Request properties', () => {
         subdomains: ['api'],
         protocol: 'https'
       })
+      app.set('trust proxy', true)
+      await fetch('/', { headers }).expect(200, {
+        ip: '192.0.2.1',
+        ips: ['192.0.2.2', '192.0.2.1'],
+        hostname: 'api.example.org',
+        subdomains: ['api'],
+        protocol: 'https'
+      })
+      app.set('trust proxy', false)
+      await fetch('/', { headers }).expect(200, direct)
     })
     it('getSubdomains respects proxy trust and the subdomain offset', async () => {
       const { fetch } = InitAppAndTest((req, res) => {

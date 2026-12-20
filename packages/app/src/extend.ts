@@ -44,6 +44,7 @@ const kReq = Symbol('tinyhttp.req')
 const kRes = Symbol('tinyhttp.res')
 const kAccepts = Symbol('tinyhttp.accepts')
 const trustNone = compile(0)
+const trustAll = () => true
 
 type ExtendedRequest = Request & { [kRes]: Response; [kAccepts]?: Accepts }
 type ExtendedResponse = Response & { [kReq]: Request; [kApp]: App; [kNext]: NextFunction }
@@ -192,7 +193,7 @@ export const extendMiddleware = <EngineOptions extends TemplateEngineOptions = T
     if (settings?.networkExtensions) {
       let trust = settings['trust proxy'] || trustNone
       if (typeof trust !== 'function') {
-        trust = compile(trust)
+        trust = trust === true ? trustAll : compile(trust)
         settings['trust proxy'] = trust
       }
       req.protocol = getProtocol(req, trust)
