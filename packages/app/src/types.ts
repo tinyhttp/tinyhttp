@@ -20,7 +20,7 @@ export type AppSettings = Partial<{
   view: typeof View
   'view cache': boolean
   'view engine': string
-  'trust proxy': Trust
+  'trust proxy': Trust | boolean
 }>
 
 export type TemplateEngineOptions = {
