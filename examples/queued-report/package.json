@@ -1,0 +1,17 @@
+{
+  "name": "queued-report",
+  "private": true,
+  "type": "module",
+  "module": "index.js",
+  "scripts": {
+    "setup": "primitive-first-worker --init --from ./report.mjs#buildReport",
+    "start": "node index.js",
+    "work": "node first-job/worker.mjs work-next"
+  },
+  "dependencies": {
+    "@tinyhttp/app": "workspace:*"
+  },
+  "devDependencies": {
+    "@primitivesystemsdev/first-worker": "0.3.0"
+  }
+}
