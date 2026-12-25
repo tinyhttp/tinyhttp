@@ -1,5 +1,13 @@
 # @tinyhttp/send
 
+## 2.2.15
+
+### Patch Changes
+
+- a20084d: Use `application/octet-stream` when `sendFile()`, `res.type()` or `res.attachment()` cannot determine a MIME type. `sendFile()` now respects `Content-Type` in `options.headers` and sends `X-Content-Type-Options: nosniff` by default.
+- 7029500: `sendFile()` and `res.download()` now return 404 by default for dotfiles and files inside dot-directories. Set `dotfiles: 'deny'` to return 403 or `dotfiles: 'allow'` to intentionally serve these files. When `root` is set, only the normalized path below it is checked.
+- d7a3661: Send the same `Content-Length` as a `GET` when `send()`, `json()` or `sendStatus()` answer a `HEAD` request.
+
 ## 2.2.14
 
 ### Patch Changes

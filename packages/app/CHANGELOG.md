@@ -1,5 +1,15 @@
 # @tinyhttp/app
 
+## 3.0.23
+
+### Patch Changes
+
+- ea25763: Fix `app.set('trust proxy', true)` returning HTTP 500. Boolean `true` now trusts all proxies and `false` trusts none. Thanks to @nicholaswilliamsons09 for reporting this bug.
+- Updated dependencies [a20084d]
+- Updated dependencies [7029500]
+- Updated dependencies [37b38f0]
+  - @tinyhttp/res@2.3.6
+
 ## 3.0.22
 
 ### Patch Changes
