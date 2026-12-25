@@ -6,6 +6,7 @@ import { lookup } from 'mrmime'
 
 const charsetRegExp = /;\s*charset\s*=/
 const schemeAndHostRegExp = /^(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?\/\/[^\\/?#]+/
+const authorityBackslash = /^(?:(?:[a-zA-Z][a-zA-Z0-9+.-]*:\/*|\/{2,})[^\\/?#]*|\/?)\\/
 export const setHeader =
   <Response extends Res = Res>(res: Response) =>
   (field: string | Record<string, string | number | string[]>, val?: string | number | readonly string[]): Response => {
@@ -34,14 +35,12 @@ export const setLocationHeader =
     let loc = url
     // "back" is an alias for the referrer
     if (url === 'back') loc = (getRequestHeader(req)('Referrer') as string) || '/'
+    // Encoding a backslash at the authority boundary can change the destination host.
+    // Browsers also accept scheme URLs without // and strip tabs and newlines.
+    if (loc.includes('\\') && authorityBackslash.test(loc.trimStart().replace(/[\t\r\n]/g, ''))) {
+      throw Object.assign(new TypeError('Invalid backslash in Location authority'), { status: 400 })
+    }
     const match = schemeAndHostRegExp.exec(loc)
-    // Encode everything after the scheme + authority. The `schemeAndHostRegExp`
-    // match stops at the first `\`, `/`, `?` or `#`, so any of those delimiters
-    // (including a backslash smuggled into the authority) falls into the encoded
-    // portion. This prevents an open redirect via a raw backslash such as
-    // `https://evil.com\@trusted.com`, which some URL parsers resolve to
-    // `evil.com` (GHSA-8q4p-mhxr-fq83), while leaving the real host verbatim so
-    // redirect allowlists still see it.
     const pos = match ? match[0].length : 0
     res.setHeader('Location', loc.slice(0, pos) + encodeUrl(loc.slice(pos)))
     return res

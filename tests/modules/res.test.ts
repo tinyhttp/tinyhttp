@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { makeFetch } from 'supertest-fetch'
 import { describe, expect, it, vi } from 'vitest'
-import type { Request, Response } from '../../packages/app/src/index.js'
+import { App, type Request, type Response } from '../../packages/app/src/index.js'
 import {
   append,
   attachment,
@@ -142,15 +142,14 @@ describe('Response extensions', () => {
       }).expect(302, `<p>Found. Redirecting to ${encodedXss}</p>`)
     })
     it('should not allow an open redirect via an authority backslash (GHSA-8q4p-mhxr-fq83)', async () => {
-      const app = runServer((req, res) => {
-        redirect(req, res, () => {})('https://evil.com\\@trusted.com').end()
-      })
+      const app = new App()
+      app.get('/', (_req, res) => res.redirect('https://evil.com\\@trusted.com'))
 
-      await makeFetch(app)('/', {
+      await makeFetch(app.listen())('/', {
         redirect: 'manual'
       })
-        .expectStatus(302)
-        .expectHeader('Location', 'https://evil.com%5C@trusted.com')
+        .expectStatus(400)
+        .expectHeader('Location', null)
     })
     it('should send an empty response for unsupported MIME types', async () => {
       const app = runServer((req, res) => {
@@ -642,24 +641,11 @@ describe('Response extensions', () => {
 
       await makeFetch(app)('/').expectHeader('Location', 'https://google.com?q=%A710').expectStatus(200)
     })
-    // GHSA-8q4p-mhxr-fq83: a backslash right after the host must be encoded to
-    // %5C. Left raw, parsers that treat `\` like `/` resolve
-    // `http://google.com\@apple.com` to host `google.com`, but a redirect
-    // allowlist checking the string sees "google.com..." while the browser may
-    // navigate to `apple.com` — an open redirect.
-    it('should encode a backslash smuggled into the authority', async () => {
-      const app = runServer((req, res) => {
-        setLocationHeader(req, res)('http://google.com\\@apple.com').end()
-      })
-
-      await makeFetch(app)('/').expectHeader('Location', 'http://google.com%5C@apple.com').expectStatus(200)
-    })
-    it('should encode an authority backslash in a scheme-relative URL', async () => {
-      const app = runServer((req, res) => {
-        setLocationHeader(req, res)('//google.com\\@apple.com').end()
-      })
-
-      await makeFetch(app)('/').expectHeader('Location', '//google.com%5C@apple.com').expectStatus(200)
+    it.each(['https://', '//', 'http:'])('rejects ambiguous %s authorities before setting Location', (prefix) => {
+      const res = { setHeader: vi.fn() } as unknown as Response
+      const location = setLocationHeader({} as Request, res)
+      expect(() => location(`${prefix}trusted.example\\@other.example`)).toThrow(TypeError)
+      expect(res.setHeader).not.toHaveBeenCalled()
     })
     it('should encode backslashes in the path after the authority', async () => {
       const app = runServer((req, res) => {
@@ -668,12 +654,12 @@ describe('Response extensions', () => {
 
       await makeFetch(app)('/').expectHeader('Location', 'https://google.com/foo%5Cbar%5Cbaz').expectStatus(200)
     })
-    it('should encode every backslash when the authority is followed by more', async () => {
+    it('should encode backslashes in queries and fragments', async () => {
       const app = runServer((req, res) => {
-        setLocationHeader(req, res)('https://google.com\\@app\\l\\e.com').end()
+        setLocationHeader(req, res)('https://example.com?q=a\\b#c\\d').end()
       })
 
-      await makeFetch(app)('/').expectHeader('Location', 'https://google.com%5C@app%5Cl%5Ce.com').expectStatus(200)
+      await makeFetch(app)('/').expectHeader('Location', 'https://example.com?q=a%5Cb#c%5Cd').expectStatus(200)
     })
     it('should encode characters in the fragment', async () => {
       const app = runServer((req, res) => {
