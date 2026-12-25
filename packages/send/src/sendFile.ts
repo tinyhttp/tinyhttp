@@ -59,7 +59,7 @@ export const enableCaching = (res: Res, caching: Caching): void => {
 /**
  * Sends a file by piping a stream to response.
  *
- * It also checks for extension to set a proper `Content-Type` header.
+ * Infers `Content-Type` from the extension, falling back to `application/octet-stream`.
  *
  * Path argument must be absolute. To use a relative path, specify the `root` option first.
  *
@@ -106,8 +106,6 @@ export const sendFile =
     const suppliedETag = etagHeader ? headers[etagHeader] : res.getHeader('ETag')
     const etag = typeof suppliedETag === 'string' ? suppliedETag : createETag(stats, encoding)
     headers[etagHeader ?? 'ETag'] = etag
-
-    if (!res.getHeader('Content-Type')) headers['Content-Type'] = `${lookup(extname(path))}; charset=utf-8`
 
     let status = res.statusCode || 200
 
@@ -172,6 +170,13 @@ export const sendFile =
     }
 
     for (const [k, v] of Object.entries(headers)) res.setHeader(k, v as string)
+
+    // Apply defaults after custom headers so Node handles header names case-insensitively.
+    if (!res.getHeader('Content-Type')) {
+      const type = lookup(extname(path))
+      res.setHeader('Content-Type', type ? `${type}; charset=utf-8` : 'application/octet-stream')
+    }
+    if (!res.getHeader('X-Content-Type-Options')) res.setHeader('X-Content-Type-Options', 'nosniff')
 
     res.writeHead(status)
 

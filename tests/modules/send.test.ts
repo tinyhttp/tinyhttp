@@ -362,7 +362,23 @@ describe('sendFile(path)', () => {
   it('should set the Content-Type header based on the filename', async () => {
     const app = runServer((req, res) => sendFile(req, res)(testFilePath, {}))
 
-    await makeFetch(app)('/').expectHeader('Content-Type', 'text/plain; charset=utf-8')
+    await makeFetch(app)('/')
+      .expectHeader('Content-Type', 'text/plain; charset=utf-8')
+      .expectHeader('X-Content-Type-Options', 'nosniff')
+  })
+  it.each(['upload', 'upload.unknown-ext'])('should serve %s as binary when the type is unknown', async (name) => {
+    const root = fs.mkdtempSync(path.join(tmpdir(), 'tinyhttp-send-'))
+    try {
+      fs.writeFileSync(path.join(root, name), 'Hello World')
+      const app = runServer((req, res) => sendFile(req, res)(name, { root }))
+
+      await makeFetch(app)('/')
+        .expectHeader('Content-Type', 'application/octet-stream')
+        .expectHeader('X-Content-Type-Options', 'nosniff')
+        .expectBody('Hello World')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
   it('should send a relative path inside root', async () => {
     const app = runServer((req, res) => sendFile(req, res)('test.txt', { root: __dirname }))
@@ -421,6 +437,12 @@ describe('sendFile(path)', () => {
     })
 
     await makeFetch(app)('/').expectHeader('Content-Type', 'text/markdown')
+  })
+  it.each(['Content-Type', 'content-type'])('should honor %s in options.headers', async (name) => {
+    const headers = { [name]: 'application/octet-stream' }
+    const app = runServer((req, res) => sendFile(req, res)(testFilePath, { headers }))
+
+    await makeFetch(app)('/').expectHeader('Content-Type', 'application/octet-stream')
   })
   it('should allow custom headers through the options param', async () => {
     const HEADER_NAME = 'Test-Header'
