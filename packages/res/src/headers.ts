@@ -75,6 +75,6 @@ export const setContentType =
   <Response extends Res = Res>(res: Response) =>
   (type: string): Response => {
     const ct = type.indexOf('/') === -1 ? lookup(type) : type
-    setHeader(res)('Content-Type', ct as string)
-    return res
+    if (!ct) return res.setHeader('Content-Type', 'application/octet-stream')
+    return setHeader(res)('Content-Type', ct)
   }

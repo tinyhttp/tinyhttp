@@ -83,8 +83,10 @@ statusCode and the string version of the code is sent as the response body.
 
 ### `sendFile` [![][doc-badge]](https://tinyhttp.v1rtl.site/docs/api/response.html#res-sendfile)
 
-Sends a file by piping a stream to response. It also checks for extension to set
-a proper `Content-Type` header.
+Streams a file to the response. Unless `Content-Type` is set on the response or
+in `options.headers`, `sendFile` infers it from the file extension. Files with
+an unknown or missing extension default to `application/octet-stream`.
+`sendFile` also sets `X-Content-Type-Options: nosniff` by default.
 
 > Path argument must be absolute. To use a relative path, specify the `root`
 > option first.

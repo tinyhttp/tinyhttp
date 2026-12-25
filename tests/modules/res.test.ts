@@ -251,6 +251,11 @@ describe('Response extensions', () => {
 
       await makeFetch(app)('/').expect('Content-Type', 'text/html; charset=utf-8')
     })
+    it('should fall back to application/octet-stream for an unknown extension', async () => {
+      const app = runServer((_, res) => setContentType(res)('.unknown-ext').end())
+
+      await makeFetch(app)('/').expectHeader('Content-Type', 'application/octet-stream')
+    })
     it('should use full MIME type when it contains a slash', async () => {
       const app = runServer((_, res) => {
         setContentType(res)('application/json').end()
@@ -260,6 +265,11 @@ describe('Response extensions', () => {
     })
   })
   describe('res.attachment(filename)', () => {
+    it('should use a binary content type for an extensionless filename', async () => {
+      const app = runServer((_, res) => attachment(res)('upload').end())
+
+      await makeFetch(app)('/').expectHeader('Content-Type', 'application/octet-stream')
+    })
     it('should set Content-Disposition without a filename specified', async () => {
       const app = runServer((_, res) => {
         attachment(res)().end()
