@@ -455,6 +455,65 @@ describe('sendFile(path)', () => {
 
     await makeFetch(app)('/').expect('Hello World')
   })
+  describe('dotfiles', () => {
+    let root: string
+    beforeAll(() => {
+      root = fs.mkdtempSync(path.join(tmpdir(), 'tinyhttp-dotfiles-'))
+      fs.mkdirSync(path.join(root, 'docs', '.archive'), { recursive: true })
+      fs.writeFileSync(path.join(root, '.note'), 'note')
+      fs.writeFileSync(path.join(root, 'docs', '.archive', 'page.txt'), 'page')
+    })
+    afterAll(() => fs.rmSync(root, { recursive: true, force: true }))
+
+    it.each(['.note', 'docs/../.note', '/docs/.archive/page.txt', 'docs\\.archive\\page.txt', '.missing'])(
+      'should return 404 for %s without applying file headers',
+      async (name) => {
+        const app = new App()
+        app.get('/', (_req, res) => res.sendFile(name, { root, caching: { maxAge: 60 } }))
+
+        await makeFetch(app.listen())('/')
+          .expectStatus(404)
+          .expectHeader('Cache-Control', null)
+          .expectHeader('ETag', null)
+          .expectBody('')
+      }
+    )
+    it('should also ignore dotfiles in absolute paths without root', async () => {
+      const app = runServer((req, res) => sendFile(req, res)(path.join(root, '.note')))
+      await makeFetch(app)('/').expectStatus(404).expectBody('')
+    })
+    it('should check only the normalized path below root', async () => {
+      const dir = path.join(root, 'docs', '.archive')
+      const app = runServer((req, res) => sendFile(req, res)('.other/../page.txt', { root: dir }))
+      await makeFetch(app)('/').expect(200, 'page')
+    })
+    it('should deny a file inside a dot-directory with 403 on HEAD', async () => {
+      const app = runServer((req, res) => sendFile(req, res)('docs/.archive/page.txt', { root, dotfiles: 'deny' }))
+      await makeFetch(app)('/', { method: 'HEAD' }).expectStatus(403).expectHeader('Last-Modified', null)
+    })
+    it.each([
+      ['ignore', 404],
+      ['deny', 403]
+    ] as const)('should let the callback handle dotfiles: %s before sending headers', async (dotfiles, status) => {
+      const cb = vi.fn()
+      const app = runServer((req, res) => {
+        sendFile(req, res)('.note', { root, dotfiles }, cb)
+        expect(res.headersSent).toBe(false)
+        res.end('handled')
+      })
+      await makeFetch(app)('/').expect(200, 'handled')
+      expect(cb).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status, statusCode: status }))
+    })
+    it('should apply the same policy to downloads regardless of the suggested filename', async () => {
+      const app = new App()
+      app.get('/default', (_req, res) => res.download('.note', 'note.txt', { root }))
+      app.get('/allow', (_req, res) => res.download('.note', 'note.txt', { root, dotfiles: 'allow' }))
+      const fetch = makeFetch(app.listen())
+
+      await fetch('/default').expectStatus(404).expectHeader('Content-Disposition', null).expectBody('')
+      await fetch('/allow').expect(200, 'note').expectHeader('Content-Disposition', 'attachment; filename=note.txt')
+    })
+  })
   it('should throw if path traverses outside root', async () => {
     const app = runServer((req, res) => {
       try {

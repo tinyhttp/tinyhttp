@@ -91,6 +91,20 @@ an unknown or missing extension default to `application/octet-stream`.
 > Path argument must be absolute. To use a relative path, specify the `root`
 > option first.
 
+`sendFile` and `res.download()` check the requested path for files or directories
+whose names start with a dot. With `root`, the check applies only to the
+normalized path below that directory. Without `root`, it applies to the full
+absolute path.
+
+| `dotfiles` option    | Behavior                                         |
+| -------------------- | ------------------------------------------------ |
+| `'ignore'` (default) | Return 404, whether or not the file exists.      |
+| `'deny'`             | Return 403.                                      |
+| `'allow'`            | Serve dotfiles and files inside dot-directories. |
+
+If a callback is provided, it receives the error with `status` and `statusCode`
+before any headers are sent and is responsible for sending the response.
+
 ##### Example
 
 ```js

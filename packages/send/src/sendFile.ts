@@ -6,6 +6,7 @@ import { lookup } from 'mrmime'
 import { createETag } from './utils.js'
 
 const UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/
+const DOTFILE_REGEXP = /(?:^|[\\/])\.[^\\/]/
 const STRONG_ETAG_REGEXP = /^"[\x21\x23-\x7e\x80-\xff]*"$/
 
 export type ReadStreamOptions = Partial<{
@@ -23,6 +24,8 @@ export type ReadStreamOptions = Partial<{
 export type SendFileOptions = ReadStreamOptions &
   Partial<{
     root: string
+    /** How to handle dotfiles and files inside dot-directories. Defaults to 'ignore' (404). */
+    dotfiles: 'ignore' | 'deny' | 'allow'
     headers: IncomingHttpHeaders
     caching: Partial<{
       maxAge: number
@@ -68,25 +71,28 @@ export const enableCaching = (res: Res, caching: Caching): void => {
 export const sendFile =
   <Request extends Req = Req, Response extends Res = Res>(req: Request, res: Response) =>
   (path: string, opts: SendFileOptions = {}, cb?: (err?: Error) => void): Response => {
-    const { root, headers: customHeaders, encoding = 'utf-8', caching, ...options } = opts
-    const headers = { ...customHeaders }
+    const { root, dotfiles = 'ignore', headers: customHeaders, encoding = 'utf-8', caching, ...options } = opts
 
     if (!isAbsolute(path) && !root) throw new TypeError('path must be absolute')
 
-    if (!root && UP_PATH_REGEXP.test(path)) throw new TypeError('path must not contain ".."')
+    const normalizedPath = root ? normalize(`.${sep}${path}`) : path
+    if (UP_PATH_REGEXP.test(normalizedPath)) throw new TypeError('path must not contain ".."')
+
+    // Check only the requested path, before joining the trusted root or checking file existence.
+    if (dotfiles !== 'allow' && DOTFILE_REGEXP.test(normalizedPath)) {
+      const status = dotfiles === 'deny' ? 403 : 404
+      if (cb) {
+        const err = new Error(status === 403 ? 'Forbidden' : 'Not Found')
+        cb(Object.assign(err, { status, statusCode: status }))
+      } else {
+        res.writeHead(status).end()
+      }
+      return res
+    }
 
     if (caching) enableCaching(res, caching)
 
-    const filePath = root
-      ? (() => {
-          const normalizedPath = normalize(`.${sep}${path}`)
-
-          if (UP_PATH_REGEXP.test(normalizedPath)) throw new TypeError('path must not contain ".."')
-
-          return join(root, normalizedPath)
-        })()
-      : path
-
+    const filePath = root ? join(root, normalizedPath) : normalizedPath
     const stats = statSync(filePath)
 
     // only stream regular files: reading a directory fails after the headers are sent, and devices or FIFOs can block
@@ -99,6 +105,7 @@ export const sendFile =
       return res
     }
 
+    const headers = { ...customHeaders }
     const lastModified = stats.mtime.toUTCString()
     headers['Last-Modified'] = lastModified
 
