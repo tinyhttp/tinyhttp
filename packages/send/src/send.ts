@@ -3,7 +3,7 @@ import { createETag, setCharset } from './utils.js'
 
 type Req = Pick<I, 'method'> & { fresh?: boolean }
 
-type Res = Pick<S, 'setHeader' | 'removeHeader' | 'end' | 'getHeader' | 'statusCode'>
+type Res = Pick<S, 'setHeader' | 'removeHeader' | 'end' | 'getHeader' | 'statusCode'> & Partial<Pick<S, 'headersSent'>>
 
 /**
  * Ends the response with a prepared body, handling ETag, freshness, HEAD and bodiless statuses.
@@ -38,6 +38,7 @@ export const sendBody =
       body = ''
     } else if (
       req.method === 'HEAD' &&
+      !res.headersSent &&
       res.getHeader('Content-Length') === undefined &&
       res.getHeader('Transfer-Encoding') === undefined
     ) {

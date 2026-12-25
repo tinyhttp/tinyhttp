@@ -207,6 +207,20 @@ describe('send(body)', () => {
     await fetch('/').expectHeader('Content-Length', '0')
     await fetch('/', { method: 'HEAD' }).expectHeader('Content-Length', '0').expectBody('')
   })
+  it('should finish a HEAD response without setting Content-Length after headers are flushed', async () => {
+    const onError = vi.fn((_err, _req, res) => res.end())
+    const app = new App({ onError })
+    app.use((_req, res) => {
+      res.flushHeaders()
+      res.send(null)
+    })
+
+    await makeFetch(app.listen())('/', { method: 'HEAD' })
+      .expectStatus(200)
+      .expectHeader('Content-Length', null)
+      .expectBody('')
+    expect(onError).not.toHaveBeenCalled()
+  })
   it('should preserve an explicit numeric Content-Length of zero on HEAD', async () => {
     const app = runServer((req, res) => {
       res.setHeader('Content-Length', 0)
