@@ -53,6 +53,21 @@ describe('Testing App', () => {
     await fetch('/').expect(500, 'Ouch, you hurt me on / page.')
   })
 
+  it('passes a rejected promise from a non-async handler to the error handler', async () => {
+    const app = new App({
+      onError: (err, _req, res) => res.status(500).end(`handled: ${(err as Error).message}`)
+    })
+
+    // A handler does not need the `async` keyword to return a promise, e.g.
+    // when it forwards another promise or is a bound async function.
+    app.get('/', () => Promise.reject(new Error('boom')))
+
+    const server = app.listen()
+    const fetch = makeFetch(server)
+
+    await fetch('/').expect(500, 'handled: boom')
+  })
+
   it('does not crash when a handler throws after headers are sent', async () => {
     // GHSA-w65r-fqv6-q6w9 defense-in-depth: the default onError handler must
     // not call writeHead on a response whose headers are already committed,
