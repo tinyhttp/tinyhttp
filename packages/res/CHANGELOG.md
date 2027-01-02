@@ -1,5 +1,19 @@
 # @tinyhttp/res
 
+## 2.3.6
+
+### Patch Changes
+
+- a20084d: Use `application/octet-stream` when `sendFile()`, `res.type()` or `res.attachment()` cannot determine a MIME type. `sendFile()` now respects `Content-Type` in `options.headers` and sends `X-Content-Type-Options: nosniff` by default.
+- 7029500: `sendFile()` and `res.download()` now return 404 by default for dotfiles and files inside dot-directories. Set `dotfiles: 'deny'` to return 403 or `dotfiles: 'allow'` to intentionally serve these files. When `root` is set, only the normalized path below it is checked.
+- 37b38f0: Reject ambiguous backslashes in redirect and Location URL authorities before encoding can change the destination host. The default app error handler returns 400.
+
+  Thanks to @Yanchon918s for reporting [GHSA-r8jq-hvc6-7g2p](https://github.com/tinyhttp/tinyhttp/security/advisories/GHSA-r8jq-hvc6-7g2p).
+- Updated dependencies [a20084d]
+- Updated dependencies [7029500]
+- Updated dependencies [d7a3661]
+  - @tinyhttp/send@2.2.15
+
 ## 2.3.5
 
 ### Patch Changes
