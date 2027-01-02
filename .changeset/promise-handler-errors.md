@@ -2,4 +2,4 @@
 "@tinyhttp/app": patch
 ---
 
-Pass rejected promises from handlers that return a promise without being `async` functions (for example a bound async function) to the error handler, instead of leaving them unhandled and the request hanging.
+Forward promise rejections to the error handler even when the handler is a regular function. If a promise rejects with `null` or `undefined`, pass an `Error` to the error handler so the request doesn't fall through to the next middleware.
