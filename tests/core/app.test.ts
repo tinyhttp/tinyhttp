@@ -58,14 +58,23 @@ describe('Testing App', () => {
       onError: (err, _req, res) => res.status(500).end(`handled: ${(err as Error).message}`)
     })
 
-    // A handler does not need the `async` keyword to return a promise, e.g.
-    // when it forwards another promise or is a bound async function.
     app.get('/', () => Promise.reject(new Error('boom')))
 
     const server = app.listen()
     const fetch = makeFetch(server)
 
     await fetch('/').expect(500, 'handled: boom')
+  })
+
+  it.each([undefined, null])('routes a promise rejected with %s to onError', async (reason) => {
+    const app = new App({
+      onError: (err, _req, res) => res.status(500).end(String(err))
+    })
+
+    app.get('/', () => Promise.reject(reason))
+    app.get('/', (_req, res) => res.end('fell through'))
+
+    await makeFetch(app.listen())('/').expect(500, 'Error: Rejected promise')
   })
 
   it('does not crash when a handler throws after headers are sent', async () => {

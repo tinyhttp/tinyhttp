@@ -82,11 +82,12 @@ const decodeParams = (keys: string[], match: RegExpExecArray): URLParams => {
 
 const applyHandler = <Req, Res>(h: Handler<Req, Res>, req: Req, res: Res, next: NextFunction) => {
   try {
-    // A handler can return a promise without being an async function, e.g.
-    // when it forwards another promise or is a bound async function, so the
-    // returned value decides rather than the function's tag.
+    // A regular function can return a promise directly.
     const result = h(req, res, next) as Promise<void> | undefined
-    if (result && typeof result.then === 'function') return Promise.resolve(result).catch(next)
+    if (result && typeof result.then === 'function') {
+      // next(null) and next(undefined) would continue to the next middleware.
+      return Promise.resolve(result).catch((err) => next(err ?? new Error('Rejected promise')))
+    }
   } catch (e) {
     next?.(e)
   }
